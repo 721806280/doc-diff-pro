@@ -235,6 +235,7 @@ pnpm preview
 - 🪟 `useComparisonLayout` 在首次绘制前构建差异索引，尺寸变化时只重新测量几何信息；`usePaneScrollSync` 统一管理主动滚动面板和同步循环保护，布局与导航通过方法调用协作，不共享可变的滚动状态。
 - 🖼️ 图片缩放、平移、旋转翻转及双图联动运算集中在 `src/utils/imageViewport.ts` 的纯函数中；`ImagePreviewModal` 负责 DOM 交互、图片加载和渲染。
 - ⏱️ 可取消的界面任务由 `useAnimationFrameRef` 和 `useTimeoutRef` 管理；清空视图时取消过期任务，导航时明确调度下一次测量。
+- 🛟 `AppErrorBoundary` 捕获渲染异常，以本地化提示和“重新开始”操作代替空白页面；文档只保存在内存中，重新开始后需要再次加载。
 - 🎨 主题 token 集中在 `src/utils/themeColor.ts`，界面文案集中在 `src/i18n/`。
 
 ## 📜 开源许可

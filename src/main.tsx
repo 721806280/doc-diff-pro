@@ -15,9 +15,12 @@ import './styles/mobile-pane.css';
 import './styles/similar-diff.css';
 import './styles/react.css';
 import App from './App';
+import AppErrorBoundary from './components/AppErrorBoundary';
 
 createRoot(document.getElementById('app')!).render(
   <StrictMode>
-    <App />
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
   </StrictMode>
 );

@@ -22,6 +22,12 @@ const en = {
     loadingSample: 'Loading sample...',
     sampleOriginalFileName: 'sample-baseline.docx',
     sampleRevisedFileName: 'sample-revised.docx',
+    crash: {
+      title: 'Something went wrong',
+      description:
+        'The page hit an unexpected error and could not continue. Your documents never left this browser, but they need to be loaded again.',
+      restart: 'Start over'
+    },
     documents: {
       A: {
         title: 'Original document (A)',
@@ -436,6 +442,11 @@ const zhCN: I18nMessages = {
     loadingSample: '正在加载...',
     sampleOriginalFileName: '示例-基准文档.docx',
     sampleRevisedFileName: '示例-修订文档.docx',
+    crash: {
+      title: '页面出现异常',
+      description: '页面遇到意外错误，无法继续运行。文档始终没有离开当前浏览器，但需要重新加载。',
+      restart: '重新开始'
+    },
     documents: {
       A: {
         title: '基准文档 (A)',

@@ -244,6 +244,7 @@ pnpm preview
 - 🪟 `useComparisonLayout` builds the difference index before paint and only remeasures geometry on resize. `usePaneScrollSync` owns the driving pane and scroll feedback guard; layout and navigation call its methods without sharing mutable scroll state.
 - 🖼️ Image zoom, pan, orientation, and linked-view calculations live in `src/utils/imageViewport.ts` as pure functions. `useImagePreviewViews` owns viewport state and transient zoom feedback; `useImageDifference` owns overlay cancellation and error diagnostics. `ImagePreviewModal` handles DOM input, image loading, and rendering.
 - ⏱️ `useAnimationFrameRef` and `useTimeoutRef` manage cancellable UI work. Clearing a view cancels obsolete work, and navigation explicitly schedules its next measurement.
+- 🛟 `AppErrorBoundary` catches render failures and replaces the blank page with a localized notice and a start-over action. Documents are held in memory only, so they must be loaded again afterwards.
 - 🎨 Theme tokens live in `src/utils/themeColor.ts`, and interface strings live in `src/i18n/`.
 
 ## 📜 License
