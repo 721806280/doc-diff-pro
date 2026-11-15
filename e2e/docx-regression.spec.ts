@@ -289,6 +289,10 @@ test('detects different PNGs with the same legacy short hash without Web Crypto'
   for (const pane of panes) {
     const image = pane.locator('img');
     await expect(image).toHaveAttribute('data-ddv-image-change', 'revised');
+    // Firefox rejects decode() on a lazy image whose request has not started.
+    await expect
+      .poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0))
+      .toBe(true);
     colors.push(
       await image.evaluate(async (element: HTMLImageElement) => {
         await element.decode();
