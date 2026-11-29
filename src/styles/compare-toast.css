@@ -1,13 +1,9 @@
 .compare-toast {
-  position: absolute;
-  top: 50px;
-  left: 50%;
-  z-index: 30;
   display: inline-flex;
   align-items: center;
   gap: 10px;
   width: max-content;
-  max-width: min(520px, calc(100% - 24px));
+  max-width: min(520px, 100%);
   padding: 9px 13px;
   border: 1px solid var(--popup-border);
   border-radius: var(--popup-radius);
@@ -17,7 +13,6 @@
   font-weight: 600;
   line-height: 1.4;
   box-shadow: var(--popup-shadow-sm);
-  transform: translateX(-50%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   pointer-events: none;
@@ -63,18 +58,11 @@
 @keyframes ddv-toast-arrive {
   from {
     opacity: 0;
-    transform: translate(-50%, -8px);
+    transform: translateY(-8px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-
-@media (max-width: 820px) {
-  .compare-toast {
-    top: 48px;
-    max-width: calc(100% - 16px);
+    transform: translateY(0);
   }
 }
 

@@ -807,7 +807,7 @@
   margin: 0;
 }
 .docx-render-content del[data-diff-image] img {
-  opacity: 0.6;
+  opacity: var(--deleted-image-opacity, 0.6);
 }
 
 /*
@@ -867,6 +867,19 @@
 .docx-render-content del.ignored-diff.focus-diff {
   opacity: 0.76;
   box-shadow: var(--ignored-focus-ring) !important;
+}
+
+:is(
+  [data-diff-filter='modified'] [data-diff-kind]:not([data-diff-kind='modified']),
+  [data-diff-filter='inserted'] [data-diff-kind]:not([data-diff-kind='inserted']),
+  [data-diff-filter='deleted'] [data-diff-kind]:not([data-diff-kind='deleted'])
+):not(:hover, :focus-visible) {
+  --deleted-image-opacity: 1;
+  background: transparent !important;
+  color: inherit !important;
+  border-bottom-color: transparent !important;
+  outline-color: transparent;
+  opacity: 1;
 }
 
 .docx-render-content ins.table-structure-diff,

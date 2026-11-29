@@ -19,6 +19,7 @@ type ReviewActionsOptions = {
   ignoredDiffs: Map<string, IgnoredDiffItem>;
   setIgnoredDiffs: Dispatch<SetStateAction<Map<string, IgnoredDiffItem>>>;
   diffIndex: RefObject<DiffElementIndex>;
+  matchesFilter?: (index: number) => boolean;
   focusDiff: (index: number, behavior?: ScrollBehavior) => void;
   onIgnore: () => void;
   onNoActiveDiff: () => void;
@@ -31,6 +32,7 @@ export function useReviewActions({
   ignoredDiffs,
   setIgnoredDiffs,
   diffIndex,
+  matchesFilter,
   focusDiff,
   onIgnore,
   onNoActiveDiff
@@ -69,11 +71,12 @@ export function useReviewActions({
         currentDiff + direction,
         direction,
         summary.total,
-        new Set(ignoredDiffs.keys())
+        new Set(ignoredDiffs.keys()),
+        matchesFilter
       );
       if (target !== null) locateDiff(target);
     },
-    [currentDiff, ignoredDiffs, locateDiff, summary.total]
+    [currentDiff, ignoredDiffs, locateDiff, matchesFilter, summary.total]
   );
 
   const ignoreDiffsById = useCallback(
@@ -93,8 +96,8 @@ export function useReviewActions({
       if (!ids.includes(diffReviewId(currentDiff))) return;
       const ignoredIds = new Set(next.keys());
       const nextIndex =
-        findActiveReviewIndex(currentDiff + 1, 1, summary.total, ignoredIds) ??
-        findActiveReviewIndex(currentDiff - 1, -1, summary.total, ignoredIds);
+        findActiveReviewIndex(currentDiff + 1, 1, summary.total, ignoredIds, matchesFilter) ??
+        findActiveReviewIndex(currentDiff - 1, -1, summary.total, ignoredIds, matchesFilter);
       if (nextIndex !== null) {
         locateDiff(nextIndex);
         return;
@@ -112,6 +115,7 @@ export function useReviewActions({
       diffIndex,
       ignoredDiffs,
       locateDiff,
+      matchesFilter,
       onIgnore,
       onNoActiveDiff,
       setCurrentDiff,
@@ -128,16 +132,19 @@ export function useReviewActions({
       next.delete(id);
       setIgnoredDiffs(next);
       setReviewClass(diffIndex.current.get(id), 'ignored-diff', false);
-      if (!currentDiff) locateDiff(item.index, 'auto');
+      if (!currentDiff && (!matchesFilter || matchesFilter(item.index))) locateDiff(item.index, 'auto');
     },
-    [currentDiff, diffIndex, ignoredDiffs, locateDiff, setIgnoredDiffs]
+    [currentDiff, diffIndex, ignoredDiffs, locateDiff, matchesFilter, setIgnoredDiffs]
   );
 
   const restoreAllIgnored = useCallback(() => {
     clearReviewClass(diffIndex.current, 'ignored-diff');
     setIgnoredDiffs(new Map());
-    if (!currentDiff && summary.total) locateDiff(1, 'auto');
-  }, [currentDiff, diffIndex, locateDiff, setIgnoredDiffs, summary.total]);
+    if (!currentDiff && summary.total) {
+      const target = findActiveReviewIndex(1, 1, summary.total, new Set(), matchesFilter);
+      if (target !== null) locateDiff(target, 'auto');
+    }
+  }, [currentDiff, diffIndex, locateDiff, matchesFilter, setIgnoredDiffs, summary.total]);
 
   return { locateDiff, moveDiff, ignoreDiffsById, restoreIgnored, restoreAllIgnored };
 }

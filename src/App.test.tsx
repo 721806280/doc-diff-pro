@@ -118,6 +118,77 @@ describe('React app workflow', () => {
     expect(host.querySelector('.floating-navigator')).toBeTruthy();
   });
 
+  it('assigns two files dropped on an empty pane to A and B in order', async () => {
+    mocks.parseDocx.mockResolvedValueOnce(parsed('<p>baseline</p>')).mockResolvedValueOnce(parsed('<p>revised</p>'));
+    renderApp();
+    const baseline = new File(['a'], 'baseline.docx');
+    const revised = new File(['b'], 'revised.docx');
+
+    await dropFiles(1, baseline, revised);
+
+    expect(host.querySelector('.side-original .file-name-text')?.textContent).toBe(baseline.name);
+    expect(host.querySelector('.side-revision .file-name-text')?.textContent).toBe(revised.name);
+    expect(mocks.compareDocuments).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the loaded document when multiple files are dropped on the other pane', async () => {
+    mocks.parseDocx.mockResolvedValueOnce(parsed('<p>baseline</p>')).mockResolvedValueOnce(parsed('<p>revised</p>'));
+    renderApp();
+    const baseline = new File(['a'], 'baseline.docx');
+    const revised = new File(['b'], 'revised.docx');
+
+    await selectFile(0, baseline);
+    expect(host.querySelector('.side-revision .pane-upload-zone small')?.textContent).toBe('Click or drag to upload');
+    await dropFiles(1, revised, new File(['c'], 'extra.docx'));
+
+    expect(host.querySelector('.side-original .file-name-text')?.textContent).toBe(baseline.name);
+    expect(host.querySelector('.side-revision .file-name-text')?.textContent).toBe(revised.name);
+    expect(mocks.parseDocx).toHaveBeenCalledTimes(2);
+  });
+
+  it('filters differences across the map, navigation, and ignore actions', async () => {
+    await mountComparedApp({
+      originalHtml: '<p><del data-diff-id="diff-1">old</del> <del data-diff-id="diff-3">removed</del></p>',
+      revisedHtml:
+        '<p><ins data-diff-id="diff-1">new</ins> <ins data-diff-id="diff-2">added one</ins> <ins data-diff-id="diff-4">added two</ins></p>',
+      summary: { ...EMPTY_TEST_SUMMARY, total: 4, modified: 1, inserted: 2, deleted: 1, similarity: 0.5 }
+    });
+    const inserted = host.querySelector<HTMLButtonElement>('.kind-filter.inserted')!;
+    const focusedDiff = () => host.querySelector('.focus-diff')?.getAttribute('data-diff-id');
+    const activeCount = () => host.querySelector('.diff-progress')?.getAttribute('aria-valuemax');
+    const press = (key: string, altKey = false) =>
+      act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key, altKey, cancelable: true })));
+
+    act(() => {
+      inserted.focus();
+      inserted.click();
+    });
+    expect(document.activeElement).toBe(inserted);
+    expect(inserted.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      Array.from(host.querySelectorAll('.diff-map__marker'), (marker) => marker.getAttribute('data-diff-index'))
+    ).toEqual(['2', '4']);
+    expect(activeCount()).toBe('2');
+    expect(focusedDiff()).toBe('diff-2');
+    expect(host.querySelector<HTMLButtonElement>('.btn-action-nav--previous')?.disabled).toBe(true);
+
+    await press('ArrowDown', true);
+    expect(focusedDiff()).toBe('diff-4');
+    expect(host.querySelector<HTMLButtonElement>('.btn-action-nav--next')?.disabled).toBe(true);
+    await press('i');
+    expect(focusedDiff()).toBe('diff-2');
+    expect(activeCount()).toBe('1');
+    await press('i');
+    expect(focusedDiff()).toBeUndefined();
+    expect(host.querySelector('.ignored-empty')?.textContent).toContain('All filtered differences are ignored.');
+
+    act(() => host.querySelector<HTMLButtonElement>('.ignored-empty button')?.click());
+    expect(inserted.getAttribute('aria-pressed')).toBe('false');
+    expect(host.querySelectorAll('.diff-map__marker')).toHaveLength(4);
+    expect(activeCount()).toBe('2');
+    expect(focusedDiff()).toBe('diff-1');
+  });
+
   it('shows an empty comparison result without keeping either pane in a loading state', async () => {
     mocks.parseDocx.mockResolvedValue(parsed(''));
     mocks.compareDocuments.mockResolvedValue({ ...emptyComparison(), originalHtml: '', revisedHtml: '' });
@@ -636,6 +707,16 @@ describe('React app workflow', () => {
     await act(async () => {
       input.dispatchEvent(new Event('change', { bubbles: true }));
       await Promise.resolve();
+    });
+    await flush();
+  }
+
+  async function dropFiles(index: number, ...files: File[]): Promise<void> {
+    const viewport = host.querySelectorAll('.render-viewport')[index]!;
+    const event = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: { files } });
+    act(() => {
+      viewport.dispatchEvent(event);
     });
     await flush();
   }

@@ -36,6 +36,7 @@ type DocumentPaneProps = {
   allowFileInput: boolean;
   paneRef: RefObject<HTMLDivElement | null>;
   onFile: (side: PaneSide, file: File) => Promise<void>;
+  onFilePair?: (baseline: File, revised: File) => Promise<void>;
   onScroll: (side: PaneSide) => void;
   onDiffInteraction: (event: MouseEvent | KeyboardEvent) => void;
   onImagePreview: (side: PaneSide, image: HTMLImageElement) => void;
@@ -58,6 +59,7 @@ export default memo(function DocumentPane({
   allowFileInput,
   paneRef,
   onFile,
+  onFilePair,
   onScroll,
   onDiffInteraction,
   onImagePreview,
@@ -111,8 +113,12 @@ export default memo(function DocumentPane({
   function dropFile(event: React.DragEvent<HTMLDivElement>): void {
     setDragging(false);
     if (!allowFileInput) return;
-    const file = event.dataTransfer.files?.[0];
-    if (file) void onFile(side, file);
+    const files = event.dataTransfer.files;
+    const first = files?.[0];
+    if (!first) return;
+    const second = files[1];
+    if (onFilePair && files.length === 2 && second) void onFilePair(first, second);
+    else void onFile(side, first);
   }
 
   /**
@@ -324,7 +330,7 @@ export default memo(function DocumentPane({
               <h3>{copy.uploadTitle}</h3>
               <p>{copy.uploadHint}</p>
               <span className="pane-upload-action">{i18n.documentPane.uploadAction}</span>
-              <small>{i18n.documentPane.uploadSupport}</small>
+              <small>{onFilePair ? i18n.documentPane.uploadPairSupport : i18n.documentPane.uploadSupport}</small>
             </div>
             <input type="file" accept=".docx" onChange={(event) => selectFile(event.currentTarget)} />
           </label>

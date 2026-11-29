@@ -560,11 +560,6 @@ export default function ImagePreviewModal({
               >
                 <PreviewIcon name="zoomOut" />
               </button>
-              {canControl && (
-                <span className="image-preview-zoom-value" aria-hidden="true">
-                  {Math.round(activeView.scale * 100)}%
-                </span>
-              )}
               <button
                 type="button"
                 aria-label={copy.actualSize}

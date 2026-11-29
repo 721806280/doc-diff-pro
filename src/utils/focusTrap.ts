@@ -8,7 +8,7 @@ const FOCUSABLE_SELECTOR = [
 ].join(',');
 
 export type FocusTrap = {
-  activate: (container: HTMLElement | null) => void;
+  activate: (container: HTMLElement | null, initialFocus?: HTMLElement | null) => void;
   deactivate: (options?: { restoreFocus?: boolean }) => void;
   handleKeydown: (event: KeyboardEvent) => void;
 };
@@ -17,13 +17,13 @@ export function createFocusTrap(): FocusTrap {
   let container: HTMLElement | null = null;
   let previousFocus: HTMLElement | null = null;
 
-  function activate(nextContainer: HTMLElement | null): void {
+  function activate(nextContainer: HTMLElement | null, initialFocus?: HTMLElement | null): void {
     if (!nextContainer || typeof document === 'undefined') return;
 
     container = nextContainer;
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    focusInitialElement(container);
+    focusInitialElement(container, initialFocus);
   }
 
   function deactivate(options: { restoreFocus?: boolean } = {}): void {
@@ -69,8 +69,10 @@ export function createFocusTrap(): FocusTrap {
   return { activate, deactivate, handleKeydown };
 }
 
-function focusInitialElement(container: HTMLElement): void {
-  const focusTarget = getFocusableElements(container)[0] ?? container;
+function focusInitialElement(container: HTMLElement, initialFocus?: HTMLElement | null): void {
+  const preferred =
+    initialFocus && container.contains(initialFocus) && isVisibleFocusableElement(initialFocus) ? initialFocus : null;
+  const focusTarget = preferred ?? getFocusableElements(container)[0] ?? container;
 
   if (!container.hasAttribute('tabindex')) {
     container.tabIndex = -1;

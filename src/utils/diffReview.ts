@@ -52,30 +52,45 @@ export function sortReviewItems(items: Iterable<IgnoredDiffItem>): IgnoredDiffIt
   return Array.from(items).sort((left, right) => left.index - right.index);
 }
 
-export function activeReviewCount(total: number, ignoredCount: number): number {
-  return Math.max(0, total - ignoredCount);
+export function activeReviewCount(
+  total: number,
+  ignoredIds: ReadonlySet<string>,
+  matchesFilter?: (index: number) => boolean
+): number {
+  if (!matchesFilter) return Math.max(0, total - ignoredIds.size);
+
+  let count = 0;
+  for (let index = 1; index <= total; index++) {
+    if (matchesFilter(index) && !ignoredIds.has(diffId(index))) count++;
+  }
+  return count;
 }
 
-export function activeReviewPosition(currentIndex: number, total: number, ignoredIds: Set<string>): number {
-  const activeCount = activeReviewCount(total, ignoredIds.size);
-  if (activeCount === 0 || currentIndex <= 0) return 0;
+export function activeReviewPosition(
+  currentIndex: number,
+  total: number,
+  ignoredIds: ReadonlySet<string>,
+  matchesFilter?: (index: number) => boolean
+): number {
+  if (currentIndex <= 0) return 0;
 
   let position = 0;
-  for (let index = 1; index <= currentIndex; index++) {
-    if (!ignoredIds.has(diffId(index))) position++;
+  for (let index = 1; index <= Math.min(currentIndex, total); index++) {
+    if ((!matchesFilter || matchesFilter(index)) && !ignoredIds.has(diffId(index))) position++;
   }
 
-  return Math.min(Math.max(position, 1), activeCount);
+  return position || Number(findActiveReviewIndex(currentIndex + 1, 1, total, ignoredIds, matchesFilter) !== null);
 }
 
 export function findActiveReviewIndex(
   startIndex: number,
   direction: 1 | -1,
   total: number,
-  ignoredIds: Set<string>
+  ignoredIds: ReadonlySet<string>,
+  matchesFilter?: (index: number) => boolean
 ): number | null {
   for (let index = startIndex; index >= 1 && index <= total; index += direction) {
-    if (!ignoredIds.has(diffId(index))) return index;
+    if ((!matchesFilter || matchesFilter(index)) && !ignoredIds.has(diffId(index))) return index;
   }
 
   return null;

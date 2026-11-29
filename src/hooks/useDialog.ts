@@ -3,7 +3,12 @@ import { createBodyScrollLock } from '@/utils/bodyScrollLock';
 import { createFocusTrap } from '@/utils/focusTrap';
 import { useLatestRef } from './useLatestRef';
 
-export function useDialog(open: boolean, panelRef: RefObject<HTMLElement | null>, onClose: () => void): void {
+export function useDialog(
+  open: boolean,
+  panelRef: RefObject<HTMLElement | null>,
+  onClose: () => void,
+  initialFocusRef?: RefObject<HTMLElement | null>
+): void {
   const bodyLock = useMemo(createBodyScrollLock, []);
   const focusTrap = useMemo(createFocusTrap, []);
   const onCloseRef = useLatestRef(onClose);
@@ -11,12 +16,12 @@ export function useDialog(open: boolean, panelRef: RefObject<HTMLElement | null>
   useEffect(() => {
     if (!open) return;
     bodyLock.lock();
-    focusTrap.activate(panelRef.current);
+    focusTrap.activate(panelRef.current, initialFocusRef?.current);
     return () => {
       focusTrap.deactivate();
       bodyLock.release();
     };
-  }, [bodyLock, focusTrap, open, panelRef]);
+  }, [bodyLock, focusTrap, initialFocusRef, open, panelRef]);
 
   useEffect(() => {
     if (!open) return;

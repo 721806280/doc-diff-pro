@@ -156,6 +156,7 @@ const en = {
     mobileOriginal: 'Baseline (A)',
     mobileRevised: 'Revised (B)',
     uploadSupport: 'Click or drag to upload',
+    uploadPairSupport: 'Click or drag to upload. Drop two files to fill A, then B.',
     uploadAction: 'Choose file',
     parsing: 'Parsing document...',
     parsePhases: {
@@ -328,6 +329,12 @@ const en = {
     modified: 'Modified',
     inserted: 'Added',
     deleted: 'Deleted',
+    filterByKindTitle(kind: string): string {
+      return `Show only ${String(kind).toLowerCase()} differences`;
+    },
+    clearFilterTitle: 'Click again to show all differences',
+    allFilteredDiffsIgnored: 'All filtered differences are ignored.',
+    showAllDiffs: 'Show all',
     layoutNoiseFiltered(count: number): string {
       return `Layout ${count}`;
     },
@@ -581,7 +588,8 @@ const zhCN: I18nMessages = {
     mobileViewLabel: '文档视图',
     mobileOriginal: '基准文档 (A)',
     mobileRevised: '修订文档 (B)',
-    uploadSupport: '支持点击选择或拖拽上传',
+    uploadSupport: '支持点击或拖拽上传',
+    uploadPairSupport: '支持点击或拖拽上传，可一次拖入两份，依次填入 A、B',
     uploadAction: '选择文件',
     parsing: '正在解析文档...',
     parsePhases: {
@@ -742,6 +750,12 @@ const zhCN: I18nMessages = {
     modified: '修改',
     inserted: '新增',
     deleted: '删除',
+    filterByKindTitle(kind: string): string {
+      return `仅查看「${kind}」类型差异`;
+    },
+    clearFilterTitle: '再次点击显示全部差异',
+    allFilteredDiffsIgnored: '当前筛选类型的差异已全部忽略',
+    showAllDiffs: '显示全部',
     layoutNoiseFiltered(count: number): string {
       return `版面 ${count}`;
     },

@@ -17,6 +17,7 @@ type ReviewSummaryOptions = {
   ignoredDiffs: Map<string, IgnoredDiffItem>;
   diffIndex: RefObject<DiffElementIndex>;
   indexVersion: number;
+  matchesFilter?: (index: number) => boolean;
   enableDiffIgnore: boolean;
   enableSimilarDiffs: boolean;
   similarDiffLevel: SimilarDiffLevel;
@@ -28,6 +29,7 @@ export function useReviewSummary({
   ignoredDiffs,
   diffIndex,
   indexVersion,
+  matchesFilter,
   enableDiffIgnore,
   enableSimilarDiffs,
   similarDiffLevel
@@ -35,8 +37,14 @@ export function useReviewSummary({
   const ignoredDiffIds = useMemo(() => new Set(ignoredDiffs.keys()), [ignoredDiffs]);
   const ignoredList = useMemo(() => sortReviewItems(ignoredDiffs.values()), [ignoredDiffs]);
   const ignoredIndices = useMemo(() => new Set(ignoredList.map((item) => item.index)), [ignoredList]);
-  const activeCount = activeReviewCount(summary.total, ignoredDiffs.size);
-  const activePosition = activeReviewPosition(currentDiff, summary.total, ignoredDiffIds);
+  const activeCount = useMemo(
+    () => activeReviewCount(summary.total, ignoredDiffIds, matchesFilter),
+    [summary.total, ignoredDiffIds, matchesFilter]
+  );
+  const activePosition = useMemo(
+    () => activeReviewPosition(currentDiff, summary.total, ignoredDiffIds, matchesFilter),
+    [currentDiff, summary.total, ignoredDiffIds, matchesFilter]
+  );
   const currentReviewItem = useMemo(() => {
     void indexVersion;
     return currentDiff > 0 ? createReviewItem(currentDiff, diffIndex.current.get(diffReviewId(currentDiff))) : null;

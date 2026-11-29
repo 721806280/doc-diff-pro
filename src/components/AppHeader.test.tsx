@@ -28,9 +28,11 @@ describe('AppHeader', () => {
     expect(events).toContain('settingsReset');
   });
 
-  it('uses titled groups and hides reset for defaults', () => {
+  it('shows the comparison level in settings and hides reset for defaults', () => {
     const { host } = mountHeader();
+    expect(host.querySelector('.header-actions')?.textContent).not.toContain('字符');
     act(() => host.querySelector<HTMLButtonElement>('.settings-trigger')?.click());
+    expect(host.querySelector('.granularity-segmented [aria-checked="true"]')?.textContent).toBe('字符');
     expect(host.querySelector('.settings-reset-button')).toBeNull();
     expect(
       Array.from(host.querySelectorAll('.settings-section--framed > legend')).map((node) => node.textContent?.trim())

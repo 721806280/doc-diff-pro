@@ -58,7 +58,7 @@
     border-color 0.14s ease;
 }
 
-.image-preview-panel button:hover:not(:disabled) {
+.image-preview-panel button:hover:not(:disabled, .image-preview-toolbar button) {
   background: var(--control-surface-hover);
   color: var(--text-primary);
   border-color: var(--control-border-hover);
@@ -237,18 +237,6 @@
   white-space: nowrap;
 }
 
-.image-preview-zoom-value {
-  min-width: 40px;
-  padding: 0 4px;
-  color: var(--text-secondary);
-  font-family: 'SF Mono', 'Monaco', monospace;
-  font-size: 11px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  user-select: none;
-}
-
 .image-preview-canvas {
   position: relative;
   flex: 1;
@@ -367,23 +355,24 @@
 }
 
 .image-preview-toolbar button {
+  appearance: none;
   box-sizing: border-box;
   min-width: var(--image-preview-tool-size);
   min-height: 36px;
   padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: 0;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background 0.14s ease,
-    border-color 0.14s ease,
-    color 0.14s ease;
+  transition: color 0.14s ease;
 }
 
-.image-preview-toolbar button:hover:not(:disabled) {
-  background: var(--control-surface-hover);
-  border-color: var(--control-border);
+.image-preview-toolbar button:active:not(:disabled) {
   color: var(--accent);
+}
+
+@media (hover: hover) {
+  .image-preview-toolbar button:hover:not(:disabled) {
+    color: var(--accent);
+  }
 }
 
 .image-preview-toolbar svg {
@@ -438,14 +427,20 @@
 }
 
 .image-preview-toolbar button[aria-pressed='true']:not(:disabled) {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
+  position: relative;
   color: var(--accent-strong);
 }
 
-.image-preview-toolbar button[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--accent-soft-strong);
-  border-color: var(--accent-border-strong);
+.image-preview-toolbar button[aria-pressed='true']:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 3px;
+  width: 12px;
+  margin-inline: auto;
+  border-bottom: 2px solid currentColor;
+  border-radius: 1px;
+  pointer-events: none;
 }
 
 .image-preview-similarity {
@@ -535,8 +530,7 @@
     justify-content: center;
     min-width: 0;
   }
-  .image-preview-dimensions,
-  .image-preview-zoom-value {
+  .image-preview-dimensions {
     display: none;
   }
   .image-preview-footer {

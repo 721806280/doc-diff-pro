@@ -132,17 +132,41 @@
 }
 
 .similar-diff-list li {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
-  padding: 12px;
+  padding: 12px 12px 12px 14px;
   border: 1px solid var(--control-border);
   border-radius: var(--popup-control-radius);
   background: var(--surface-card-solid);
+  overflow: hidden;
   transition:
     border-color 0.16s ease,
     box-shadow 0.16s ease;
+}
+
+.similar-diff-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--border-strong);
+}
+
+.similar-diff-list li.is-modified::before {
+  background: rgba(var(--modified-rgb), 0.55);
+}
+
+.similar-diff-list li.is-inserted::before {
+  background: rgba(var(--ins-rgb), 0.55);
+}
+
+.similar-diff-list li.is-deleted::before {
+  background: rgba(var(--del-rgb), 0.55);
 }
 
 .similar-diff-list li:hover {

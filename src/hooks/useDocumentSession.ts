@@ -310,6 +310,13 @@ export function useDocumentSession({
     [allowsExternalApi, externalEmit, importDocument, latestOnMeta]
   );
 
+  const handleFilePair = useCallback(
+    async (baseline: File, revised: File): Promise<void> => {
+      await Promise.all([handleFile('A', baseline), handleFile('B', revised)]);
+    },
+    [handleFile]
+  );
+
   useEffect(() => {
     if (!allowsExternalApi) return;
     return externalApiHost.install();
@@ -332,7 +339,7 @@ export function useDocumentSession({
       );
       if (sequence !== sampleSequence.current) return;
       sampleFetch.current = null;
-      await Promise.all([handleFile('A', samples.A), handleFile('B', samples.B)]);
+      await handleFilePair(samples.A, samples.B);
     } catch {
       if (sequence === sampleSequence.current) onNotice(i18n.app.notices.sampleLoadFailed);
     } finally {
@@ -341,7 +348,7 @@ export function useDocumentSession({
         setLoadingSample(false);
       }
     }
-  }, [handleFile, hasDocuments, i18n, loadingSample, onNotice]);
+  }, [handleFilePair, hasDocuments, i18n, loadingSample, onNotice]);
 
   const resetDocuments = useCallback(() => {
     onBeforeDocumentChange();
@@ -373,6 +380,7 @@ export function useDocumentSession({
     loadingSample,
     cancelLoading,
     handleFile,
+    handleFilePair,
     externalEmit,
     loadSamples,
     resetDocuments,

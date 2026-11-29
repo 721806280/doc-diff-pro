@@ -89,7 +89,7 @@ export function IgnoredDiffModal({
         </div>
         <ul className="ignored-diff-list">
           {items.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className={`is-${item.kind}`}>
               <div className="ignored-diff-meta">
                 <span className="ignored-diff-index">#{item.index}</span>
                 <span className={`ignored-diff-kind kind-${item.kind}`}>
@@ -281,7 +281,7 @@ export function SimilarDiffModal({
         </div>
         <ul className="similar-diff-list">
           {items.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className={`is-${item.kind}`}>
               <label className="similar-diff-check">
                 <input
                   type="checkbox"
@@ -354,7 +354,9 @@ export function ConfirmModal({
 }) {
   const { messages: i18n } = useI18n();
   const panelRef = useRef<HTMLElement>(null);
-  useDialog(open, panelRef, onCancel);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useDialog(open, panelRef, onCancel, cancelRef);
   if (!open) return null;
   return createPortal(
     <div
@@ -386,11 +388,22 @@ export function ConfirmModal({
         <p id="confirm-dialog-message" className="confirm-dialog-message">
           {message}
         </p>
-        <div className="confirm-dialog-actions">
-          <button type="button" className="confirm-dialog-cancel" onClick={onCancel}>
+        <div
+          className="confirm-dialog-actions"
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowRight' && document.activeElement === cancelRef.current) {
+              event.preventDefault();
+              confirmRef.current?.focus();
+            } else if (event.key === 'ArrowLeft' && document.activeElement === confirmRef.current) {
+              event.preventDefault();
+              cancelRef.current?.focus();
+            }
+          }}
+        >
+          <button ref={cancelRef} type="button" className="confirm-dialog-cancel" onClick={onCancel}>
             {cancelLabel}
           </button>
-          <button type="button" className="confirm-dialog-confirm" onClick={onConfirm}>
+          <button ref={confirmRef} type="button" className="confirm-dialog-confirm" onClick={onConfirm}>
             {confirmLabel}
           </button>
         </div>

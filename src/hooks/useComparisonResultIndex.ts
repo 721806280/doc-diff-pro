@@ -25,9 +25,11 @@ type ComparisonResultIndexOptions = {
  */
 function labelDiffElements(index: DiffElementIndex, labelDiff: ComparisonResultIndexOptions['labelDiff']): void {
   for (const [id, group] of index) {
-    const label = labelDiff?.(diffReviewIndex(id), resolveReviewKind(group));
+    const kind = resolveReviewKind(group);
+    const label = labelDiff?.(diffReviewIndex(id), kind);
     for (const element of [...group.A, ...group.B]) {
       element.tabIndex = 0;
+      element.dataset.diffKind = kind;
       if (!label) continue;
       element.setAttribute('role', 'group');
       element.setAttribute('aria-label', label);

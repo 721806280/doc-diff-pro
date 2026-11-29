@@ -190,23 +190,6 @@ export default function AppHeader({
       </button>
 
       <div ref={controlRef} className="header-actions">
-        <button
-          type="button"
-          className={`toolbar-granularity-chip ${open ? 'active' : ''}`}
-          title={i18n.header.granularityOptions[settings.diffGranularity]}
-          aria-label={`${i18n.header.diffGranularityLabel}: ${i18n.header.granularityCompactOptions[settings.diffGranularity]}`}
-          aria-expanded={open}
-          onClick={(event) => {
-            if (open) closeSettings();
-            else {
-              event.currentTarget.focus({ preventScroll: true });
-              setOpen(true);
-            }
-          }}
-        >
-          <span>{i18n.header.granularityCompactOptions[settings.diffGranularity]}</span>
-        </button>
-
         {canSwapDocuments && (
           <button
             type="button"

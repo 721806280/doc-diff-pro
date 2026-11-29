@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppHeader from '@/components/AppHeader';
 import CompareToast from '@/components/CompareToast';
 import DiffActionPopover from '@/components/DiffActionPopover';
@@ -64,6 +64,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [currentDiff, setCurrentDiff] = useState(0);
+  const [diffKindFilter, setDiffKindFilter] = useState<DiffChangeKind | null>(null);
   const [mobilePane, setMobilePane] = useState<PaneSide>('A');
   const [ignoredDiffs, setIgnoredDiffs] = useState<Map<string, IgnoredDiffItem>>(new Map());
   const [similarOpen, setSimilarOpen] = useState(false);
@@ -148,6 +149,7 @@ export default function App() {
     loadingSample,
     cancelLoading,
     handleFile,
+    handleFilePair,
     externalEmit,
     loadSamples,
     resetDocuments,
@@ -164,6 +166,7 @@ export default function App() {
 
   const handleComparisonResult = useCallback(
     (result: DiffSummary) => {
+      setDiffKindFilter(null);
       setCurrentDiff(result.total ? 1 : 0);
       setMobilePane('A');
       externalEmit('result', { summary: result, meta: externalMetaRef.current });
@@ -222,6 +225,12 @@ export default function App() {
     syncPaneFrom,
     clear: clearResultIndex
   } = useComparisonResultIndex({ paneA, paneB, total: summary.total, labelDiff });
+  const { matchesFilter, visibleDiffMapItems } = useMemo(() => {
+    if (!diffKindFilter) return { visibleDiffMapItems: diffMapItems };
+    const items = diffMapItems.filter((item) => item.kind === diffKindFilter);
+    const indices = new Set(items.map((item) => item.index));
+    return { matchesFilter: (index: number) => indices.has(index), visibleDiffMapItems: items };
+  }, [diffKindFilter, diffMapItems]);
   const {
     activate: onPaneActivate,
     onScroll: syncPaneScroll,
@@ -265,6 +274,7 @@ export default function App() {
     clearResultIndex();
     resetPaneSync();
     clearComparison();
+    setDiffKindFilter(null);
     setCurrentDiff(0);
     setMobilePane('A');
     externalEmit('cleared', { meta: externalMetaRef.current });
@@ -289,6 +299,7 @@ export default function App() {
       ignoredDiffs,
       diffIndex,
       indexVersion,
+      matchesFilter,
       enableDiffIgnore,
       enableSimilarDiffs,
       similarDiffLevel
@@ -394,10 +405,51 @@ export default function App() {
     ignoredDiffs,
     setIgnoredDiffs,
     diffIndex,
+    matchesFilter,
     focusDiff: focusNavigatedDiff,
     onIgnore: closeSimilarDiffs,
     onNoActiveDiff: clearNoActiveDiff
   });
+
+  const changeDiffKindFilter = useCallback(
+    (kind: DiffChangeKind | null) => {
+      const nextKind = kind === diffKindFilter ? null : kind;
+      setDiffKindFilter(nextKind);
+      if (currentDiff > 0 && !ignoredDiffIds.has(diffReviewId(currentDiff))) {
+        if (!nextKind) return;
+        if (diffMapItems.find((item) => item.index === currentDiff)?.kind === nextKind) {
+          focusNavigatedDiff(currentDiff);
+          return;
+        }
+      }
+
+      const index = nextKind
+        ? diffMapItems.find((item) => item.kind === nextKind && !ignoredDiffIds.has(diffReviewId(item.index)))?.index
+        : findActiveReviewIndex(1, 1, summary.total, ignoredDiffIds);
+      if (!index) {
+        setCurrentDiff(0);
+        clearReviewClass(diffIndex.current, 'focus-diff');
+        clearNoActiveDiff();
+      } else if (kind === null) {
+        locateDiff(index);
+      } else {
+        // Keep focus on the filter button so it can be toggled with the keyboard.
+        setCurrentDiff(index);
+        focusNavigatedDiff(index);
+      }
+    },
+    [
+      clearNoActiveDiff,
+      currentDiff,
+      diffIndex,
+      diffKindFilter,
+      diffMapItems,
+      focusNavigatedDiff,
+      ignoredDiffIds,
+      locateDiff,
+      summary.total
+    ]
+  );
 
   const onDiffInteraction = useCallback(
     (event: React.MouseEvent | React.KeyboardEvent): void => {
@@ -407,11 +459,12 @@ export default function App() {
       if (!id) return;
       if ('key' in event) event.preventDefault();
       const index = diffReviewIndex(id);
+      if (matchesFilter && !matchesFilter(index)) setDiffKindFilter(null);
       setCurrentDiff(index);
       focusDiff(index, 'smooth', target, !(event.target instanceof HTMLImageElement));
       showTableHint();
     },
-    [focusDiff, showTableHint]
+    [focusDiff, matchesFilter, showTableHint]
   );
 
   const onImagePreview = useCallback(
@@ -471,12 +524,24 @@ export default function App() {
     settingsResetNotice.set(() => setNotice(i18n.app.notices.settingsReset), 0);
   }, [i18n, settingsResetNotice]);
 
-  const previousAvailable = findActiveReviewIndex(currentDiff - 1, -1, summary.total, ignoredDiffIds) !== null;
-  const nextAvailable = findActiveReviewIndex(currentDiff + 1, 1, summary.total, ignoredDiffIds) !== null;
+  const [previousAvailable, nextAvailable] = useMemo(
+    () => [
+      findActiveReviewIndex(currentDiff - 1, -1, summary.total, ignoredDiffIds, matchesFilter) !== null,
+      findActiveReviewIndex(currentDiff + 1, 1, summary.total, ignoredDiffIds, matchesFilter) !== null
+    ],
+    [currentDiff, ignoredDiffIds, matchesFilter, summary.total]
+  );
   // Stable so the memoized navigator is not re-rendered by every scroll frame.
   const onPreviousDiff = useCallback(() => moveDiff(-1), [moveDiff]);
   const onNextDiff = useCallback(() => moveDiff(1), [moveDiff]);
-  const onLocateIgnored = useCallback((id: string) => locateDiff(diffReviewIndex(id)), [locateDiff]);
+  const onLocateIgnored = useCallback(
+    (id: string) => {
+      const index = diffReviewIndex(id);
+      if (matchesFilter && !matchesFilter(index)) setDiffKindFilter(null);
+      locateDiff(index);
+    },
+    [locateDiff, matchesFilter]
+  );
   const themeStyle = getThemeStyle(themeColor, appearance) as React.CSSProperties;
 
   const changeSettings = useCallback(
@@ -484,13 +549,11 @@ export default function App() {
       const disablesDiffIgnore = settings.enableDiffIgnore && !nextSettings.enableDiffIgnore;
       setSettings(nextSettings);
       if (!disablesDiffIgnore) return;
-      clearReviewClass(diffIndex.current, 'ignored-diff');
-      setIgnoredDiffs(new Map());
+      restoreAllIgnored();
       setSimilarOpen(false);
       clearDiffActionPosition();
-      if (!currentDiff && summary.total) locateDiff(1, 'auto');
     },
-    [clearDiffActionPosition, currentDiff, diffIndex, locateDiff, settings.enableDiffIgnore, summary.total]
+    [clearDiffActionPosition, restoreAllIgnored, settings.enableDiffIgnore]
   );
 
   const requestResetDocuments = useCallback(() => {
@@ -560,6 +623,8 @@ export default function App() {
           documents={documents}
           activeDiffCount={activeCount}
           activeDiffIndex={activePosition}
+          diffKindFilter={diffKindFilter}
+          onChangeDiffKind={changeDiffKindFilter}
           ignoredDiffs={ignoredList}
           canPrevious={previousAvailable}
           canNext={nextAvailable}
@@ -573,19 +638,24 @@ export default function App() {
 
       {hasComparisonResult && <MobilePaneSwitch activePane={mobilePane} i18n={i18n} onChange={changeMobilePane} />}
 
-      <main className={`workspace-container ${hasComparisonResult ? 'workspace-container--result' : ''}`}>
-        <CompareToast
-          message={phase ? i18n.app.comparePhases[phase] : processing ? i18n.app.importing : notice}
-          comparing={processing}
-          onCancel={processing ? cancelProcessing : undefined}
-        />
-        <TableHintTip
-          hint={tableHint}
-          open={tableHintOpen}
-          i18n={i18n}
-          onHoldOpen={holdTableHintOpen}
-          onDismiss={hideTableHint}
-        />
+      <main
+        className={`workspace-container ${hasComparisonResult ? 'workspace-container--result' : ''}`}
+        data-diff-filter={diffKindFilter ?? undefined}
+      >
+        <div className="workspace-floating-notices">
+          <CompareToast
+            message={phase ? i18n.app.comparePhases[phase] : processing ? i18n.app.importing : notice}
+            comparing={processing}
+            onCancel={processing ? cancelProcessing : undefined}
+          />
+          <TableHintTip
+            hint={tableHint}
+            open={tableHintOpen}
+            i18n={i18n}
+            onHoldOpen={holdTableHintOpen}
+            onDismiss={hideTableHint}
+          />
+        </div>
         <DocumentPane
           side="A"
           document={documents.A}
@@ -597,13 +667,14 @@ export default function App() {
           allowFileInput={allowsLocalInput}
           paneRef={paneA}
           onFile={handleFile}
+          onFilePair={allowsLocalInput && !hasDocuments ? handleFilePair : undefined}
           onScroll={onPaneScroll}
           onDiffInteraction={onDiffInteraction}
           onImagePreview={onImagePreview}
           onActivate={onPaneActivate}
         />
         <DiffMap
-          items={diffMapItems}
+          items={visibleDiffMapItems}
           currentIndex={currentDiff}
           ignoredIndices={ignoredIndices}
           collapsed={!showDiffMap}
@@ -621,6 +692,7 @@ export default function App() {
           allowFileInput={allowsLocalInput}
           paneRef={paneB}
           onFile={handleFile}
+          onFilePair={allowsLocalInput && !hasDocuments ? handleFilePair : undefined}
           onScroll={onPaneScroll}
           onDiffInteraction={onDiffInteraction}
           onImagePreview={onImagePreview}

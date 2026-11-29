@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { useI18n } from '@/i18n';
-import type { DiffSummary, IgnoredDiffItem } from '@/types/diff';
+import type { DiffChangeKind, DiffSummary, IgnoredDiffItem } from '@/types/diff';
 import { IgnoredDiffModal, LayoutNoiseModal } from '@/components/ReviewModals';
 import type { DocumentPair } from '@/types/document';
 import { documentCoverage } from '@/utils/documentCoverage';
@@ -10,6 +10,8 @@ type DiffNavigatorProps = {
   documents: DocumentPair;
   activeDiffCount: number;
   activeDiffIndex: number;
+  diffKindFilter: DiffChangeKind | null;
+  onChangeDiffKind: (kind: DiffChangeKind | null) => void;
   ignoredDiffs: IgnoredDiffItem[];
   canPrevious: boolean;
   canNext: boolean;
@@ -20,6 +22,8 @@ type DiffNavigatorProps = {
   onRestoreAllIgnored: () => void;
 };
 
+const DIFF_KINDS = ['modified', 'inserted', 'deleted'] as const;
+
 /**
  * Memoized because the app re-renders on every scroll frame to place the
  * difference popover; the navigator only changes with the review state.
@@ -29,6 +33,8 @@ export default memo(function DiffNavigator({
   documents,
   activeDiffCount,
   activeDiffIndex,
+  diffKindFilter,
+  onChangeDiffKind,
   ignoredDiffs,
   canPrevious,
   canNext,
@@ -43,6 +49,7 @@ export default memo(function DiffNavigator({
   const [layoutOpen, setLayoutOpen] = useState(false);
   const limited = Object.values(documents).some((document) => documentCoverage(document, i18n).limited);
   const ignoredCount = ignoredDiffs.length;
+  const totalCount = diffKindFilter ? summary[diffKindFilter] : summary.total;
   const progressPercent = activeDiffCount > 0 ? Math.round((activeDiffIndex / activeDiffCount) * 100) : 0;
   const similarity = new Intl.NumberFormat(locale, {
     style: 'percent',
@@ -54,9 +61,9 @@ export default memo(function DiffNavigator({
       ? limited
         ? i18n.diffNavigator.noDiffsWithinScope
         : i18n.diffNavigator.noDiffsTag
-      : ignoredCount === 0
-        ? i18n.diffNavigator.differenceCount(summary.total)
-        : i18n.diffNavigator.activeDifferenceCount(activeDiffCount, summary.total);
+      : activeDiffCount === totalCount
+        ? i18n.diffNavigator.differenceCount(totalCount)
+        : i18n.diffNavigator.activeDifferenceCount(activeDiffCount, totalCount);
   useEffect(() => {
     if (ignoredCount === 0) setIgnoredOpen(false);
   }, [ignoredCount]);
@@ -77,19 +84,24 @@ export default memo(function DiffNavigator({
             >
               {diffCountLabel}
             </span>
-            {summary.total > 0 && (
-              <>
-                <span className="summary-chip modified">
-                  {i18n.diffNavigator.modified} <strong>{summary.modified}</strong>
-                </span>
-                <span className="summary-chip inserted">
-                  {i18n.diffNavigator.inserted} <strong>{summary.inserted}</strong>
-                </span>
-                <span className="summary-chip deleted">
-                  {i18n.diffNavigator.deleted} <strong>{summary.deleted}</strong>
-                </span>
-              </>
-            )}
+            {summary.total > 0 &&
+              DIFF_KINDS.map((kind) => {
+                const selected = diffKindFilter === kind;
+                const label = i18n.diffNavigator[kind];
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    className={`summary-chip kind-filter ${kind}`}
+                    aria-pressed={selected}
+                    disabled={summary[kind] === 0}
+                    title={selected ? i18n.diffNavigator.clearFilterTitle : i18n.diffNavigator.filterByKindTitle(label)}
+                    onClick={() => onChangeDiffKind(kind)}
+                  >
+                    {label} <strong>{summary[kind]}</strong>
+                  </button>
+                );
+              })}
             {summary.layoutNoiseFiltered > 0 && (
               <button
                 type="button"
@@ -151,7 +163,7 @@ export default memo(function DiffNavigator({
               className="diff-progress"
               role="progressbar"
               aria-label={i18n.diffNavigator.currentPositionAria(activeDiffIndex, activeDiffCount)}
-              aria-valuemin={1}
+              aria-valuemin={activeDiffIndex > 0 ? 1 : 0}
               aria-valuemax={activeDiffCount}
               aria-valuenow={activeDiffIndex}
             >
@@ -203,9 +215,11 @@ export default memo(function DiffNavigator({
           </div>
         ) : summary.total > 0 ? (
           <div className="ignored-empty">
-            <span>{i18n.diffNavigator.allDiffsIgnored}</span>
-            <button type="button" onClick={onRestoreAllIgnored}>
-              {i18n.diffNavigator.restoreIgnored}
+            <span>
+              {diffKindFilter ? i18n.diffNavigator.allFilteredDiffsIgnored : i18n.diffNavigator.allDiffsIgnored}
+            </span>
+            <button type="button" onClick={diffKindFilter ? () => onChangeDiffKind(null) : onRestoreAllIgnored}>
+              {diffKindFilter ? i18n.diffNavigator.showAllDiffs : i18n.diffNavigator.restoreIgnored}
             </button>
           </div>
         ) : null}

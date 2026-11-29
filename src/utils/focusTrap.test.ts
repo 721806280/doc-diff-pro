@@ -22,6 +22,21 @@ describe('focusTrap', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('focuses an explicit initial control when visible inside the container', () => {
+    const container = createContainer();
+    const outside = document.createElement('button');
+    document.body.append(container, outside);
+
+    const trap = createFocusTrap();
+    const last = container.querySelector<HTMLButtonElement>('#last')!;
+    trap.activate(container, last);
+    expect(document.activeElement).toBe(last);
+
+    trap.deactivate({ restoreFocus: false });
+    trap.activate(container, outside);
+    expect(document.activeElement).toBe(container.querySelector('#first'));
+  });
+
   it('keeps tab navigation inside the active container', () => {
     const container = createContainer();
     document.body.append(container);

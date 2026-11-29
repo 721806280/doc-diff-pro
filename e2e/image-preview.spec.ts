@@ -272,7 +272,22 @@ test('keeps narrow-screen controls tappable and the similarity explanation reada
   await page.locator('.language-trigger').click();
   await page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first().click();
   await expect(page.getByRole('dialog', { name: 'Image comparison' })).toBeVisible();
-  await page.getByRole('button', { name: 'Link image controls' }).click();
+  const link = page.getByRole('button', { name: 'Link image controls' });
+  if (isMobile) await link.tap();
+  else await link.click();
+  await expect(link).toHaveAttribute('aria-pressed', 'false');
+  await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(link).toHaveCSS('border-top-style', 'none');
+  const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
+  if (isMobile) await zoomIn.tap();
+  else await zoomIn.click();
+  await expect(zoomIn).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(zoomIn).toHaveCSS('border-top-style', 'none');
+  const actualSize = page.getByRole('button', { name: 'Actual size (100%)', exact: true });
+  await expect(actualSize).toHaveText('');
+  await actualSize.click();
+  await expect(actualSize).toHaveAttribute('aria-pressed', 'true');
+  await expect(actualSize).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.screenshot({ path: testInfo.outputPath('image-comparison-narrow-en.png'), animations: 'disabled' });
   const overflow = await page.locator('.image-preview-panel').evaluate((panel) => {
     const bounds = panel.getBoundingClientRect();
