@@ -382,12 +382,16 @@ describe('React app workflow', () => {
       'matchMedia',
       vi.fn(() => ({ matches: true }))
     );
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     const brand = host.querySelector<HTMLButtonElement>('.brand-zone');
     await act(async () => brand?.click());
+    expect(document.body.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await act(async () => document.body.querySelector<HTMLButtonElement>('.confirm-dialog-cancel')?.click());
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
     expect(host.textContent).toContain('baseline.docx');
-    await act(async () => brand?.click());
-    expect(confirm).toHaveBeenCalledTimes(2);
+
+    await act(async () => host.querySelector<HTMLButtonElement>('.clear-documents-trigger')?.click());
+    expect(document.body.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await act(async () => document.body.querySelector<HTMLButtonElement>('.confirm-dialog-confirm')?.click());
     expect(host.textContent).not.toContain('baseline.docx');
     expect(host.querySelector('.floating-navigator')).toBeNull();
   });
@@ -421,9 +425,9 @@ describe('React app workflow', () => {
       'matchMedia',
       vi.fn(() => ({ matches: true }))
     );
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     await act(async () => host.querySelector<HTMLButtonElement>('.brand-zone')?.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>('.confirm-dialog-confirm')?.click());
     expect(host.querySelector('.compare-toast-dot')?.classList).toContain('done');
     expect(host.textContent).not.toContain('baseline.docx');
 

@@ -28,8 +28,8 @@
     background: transparent;
     color: var(--text-secondary);
     font: inherit;
-    font-size: 0.7rem;
-    font-weight: 700;
+    font-size: 0.74rem;
+    font-weight: 600;
     cursor: pointer;
     transition:
       background 0.16s ease,

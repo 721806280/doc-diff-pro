@@ -17,6 +17,9 @@ const en = {
       finalizing: 'Organizing differences…'
     },
     newComparisonConfirm: 'Clear both documents and start a new comparison?',
+    confirmNewComparisonTitle: 'Start a new comparison',
+    confirmNewComparisonAction: 'Clear documents',
+    cancelAction: 'Cancel',
     localProcessingNotice: 'Documents stay in this browser',
     loadSample: 'Load sample',
     loadingSample: 'Loading sample...',
@@ -91,6 +94,7 @@ const en = {
     compareSettingsAria: 'Compare settings',
     swapDocumentsTitle: 'Swap baseline and revised documents',
     newComparisonTitle: 'Start a new comparison',
+    clearDocumentsTitle: 'Clear current documents',
     resetSettingsLabel: 'Restore defaults',
     resetSettingsTitle: 'Restore default compare settings',
     compareRulesLabel: 'Compare rules',
@@ -136,7 +140,10 @@ const en = {
     switchToNightMode: 'Switch to night mode',
     languageLabel: 'Interface language',
     english: 'EN',
-    chinese: '中文'
+    chinese: '中文',
+    shortcutsLabel: 'Shortcuts',
+    shortcutNavigate: 'Previous / next difference',
+    shortcutIgnore: 'Ignore / restore current'
   },
   documentPane: {
     conversionWarnings: 'Conversion warnings',
@@ -144,6 +151,7 @@ const en = {
       return `${count} conversion ${count === 1 ? 'warning' : 'warnings'}`;
     },
     changeDocument: 'Replace',
+    dropToReplace: 'Drop to replace document',
     mobileViewLabel: 'Document view',
     mobileOriginal: 'Baseline (A)',
     mobileRevised: 'Revised (B)',
@@ -437,6 +445,9 @@ const zhCN: I18nMessages = {
       finalizing: '正在整理差异…'
     },
     newComparisonConfirm: '清空两份文档并开始新的比对吗？',
+    confirmNewComparisonTitle: '开始新的比对',
+    confirmNewComparisonAction: '清空文档',
+    cancelAction: '取消',
     localProcessingNotice: '文档仅在当前浏览器本地处理',
     loadSample: '加载示例',
     loadingSample: '正在加载...',
@@ -510,6 +521,7 @@ const zhCN: I18nMessages = {
     compareSettingsAria: '比对设置',
     swapDocumentsTitle: '交换基准文档和修订文档',
     newComparisonTitle: '开始新的文档比对',
+    clearDocumentsTitle: '清空当前文档',
     resetSettingsLabel: '恢复默认',
     resetSettingsTitle: '恢复默认比对设置',
     compareRulesLabel: '比对规则',
@@ -554,7 +566,10 @@ const zhCN: I18nMessages = {
     switchToNightMode: '切换到夜间模式',
     languageLabel: '界面语言',
     english: 'EN',
-    chinese: '中文'
+    chinese: '中文',
+    shortcutsLabel: '快捷键',
+    shortcutNavigate: '切换上 / 下一处差异',
+    shortcutIgnore: '忽略 / 恢复当前差异'
   },
   documentPane: {
     conversionWarnings: '转换提示',
@@ -562,6 +577,7 @@ const zhCN: I18nMessages = {
       return `${count} 条转换提示`;
     },
     changeDocument: '更换文档',
+    dropToReplace: '释放以替换当前文档',
     mobileViewLabel: '文档视图',
     mobileOriginal: '基准文档 (A)',
     mobileRevised: '修订文档 (B)',

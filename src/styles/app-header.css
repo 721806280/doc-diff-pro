@@ -140,12 +140,12 @@
 }
 
 .badge-pro {
-  font-size: 0.55rem;
+  font-size: 0.62rem;
   background: var(--gradient-accent);
   color: #ffffff;
   padding: 2px 6px;
   border-radius: 4px;
-  font-weight: 800;
+  font-weight: 700;
   box-shadow: 0 2px 6px rgba(var(--accent-rgb), 0.22);
 }
 
@@ -158,12 +158,63 @@
   position: relative;
 }
 
+.toolbar-granularity-chip {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+  padding: 0 9px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--surface-chip);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.toolbar-granularity-chip:hover,
+.toolbar-granularity-chip.active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.toolbar-granularity-chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
 .settings-control {
   position: relative;
 }
 
 .settings-control--open {
   z-index: var(--z-settings-popover);
+}
+
+.settings-trigger__dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-panel-solid);
+  pointer-events: none;
+}
+
+.clear-documents-trigger:hover {
+  color: var(--del-text);
 }
 
 .toolbar-icon-button {
@@ -332,6 +383,7 @@
   border-radius: 8px;
   background: var(--bg-panel-solid);
   box-shadow: var(--popup-shadow-sm);
+  animation: ddv-popover-arrive 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .settings-popover__header {
@@ -341,7 +393,7 @@
   gap: 8px;
   padding: 2px 2px 4px;
   color: var(--text-primary);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.25;
 }
@@ -372,20 +424,20 @@
 }
 
 .settings-reset-button {
-  height: 20px;
+  height: 22px;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 0 6px 0 4px;
+  padding: 0 8px 0 5px;
   border: 1px solid var(--control-border);
   border-radius: 999px;
   background: var(--surface-card-solid);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 0.61rem;
-  font-weight: 650;
+  font-size: 0.68rem;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0.01em;
   cursor: pointer;
@@ -437,8 +489,8 @@
   border-radius: 5px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 600;
   letter-spacing: 0;
   cursor: pointer;
   transition:
@@ -480,8 +532,8 @@
 .settings-section__title {
   padding: 0 2px;
   color: var(--text-tertiary);
-  font-size: 0.64rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -522,8 +574,8 @@
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.72rem;
-  font-weight: 650;
+  font-size: 0.74rem;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
   transition:
@@ -600,8 +652,8 @@
   flex: 1 1 auto;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 0.72rem;
-  font-weight: 650;
+  font-size: 0.74rem;
+  font-weight: 600;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -711,8 +763,8 @@
   flex: 1 1 auto;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 0.72rem;
-  font-weight: 650;
+  font-size: 0.74rem;
+  font-weight: 600;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -731,14 +783,14 @@
 
 .similar-level-segmented button {
   min-width: 0;
-  height: 25px;
+  height: 26px;
   padding: 0 4px;
   border: 0;
   border-radius: 5px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.64rem;
-  font-weight: 750;
+  font-size: 0.7rem;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background 0.18s ease,
@@ -754,6 +806,47 @@
   background: var(--gradient-accent);
   color: #ffffff;
   box-shadow: 0 1px 3px rgba(var(--accent-rgb), 0.18);
+}
+
+.settings-shortcuts {
+  display: grid;
+  gap: 5px;
+  padding: 8px 8px 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.settings-shortcuts__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-tertiary);
+  font-size: 0.7rem;
+}
+
+.settings-shortcuts__keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.settings-shortcuts kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--surface-chip);
+  color: var(--text-secondary);
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .toolbar-granularity-chip {
+    display: none;
+  }
 }
 
 @media (max-width: 820px) {
@@ -826,6 +919,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .settings-popover {
+    animation: none !important;
+  }
   .brand-zone,
   .brand-logo-glow,
   .brand-logo__document,

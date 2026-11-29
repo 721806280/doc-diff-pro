@@ -33,7 +33,7 @@ describe('themeColor', () => {
       '--accent-strong': '#99f6e4',
       '--text-primary': '#f8fafc',
       '--popup-surface': 'rgba(15, 23, 42, 0.96)',
-      '--gradient-accent': 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)'
+      '--gradient-accent': 'linear-gradient(135deg, #115e59 0%, #0f766e 100%)'
     });
   });
 

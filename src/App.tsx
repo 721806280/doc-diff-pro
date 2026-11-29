@@ -7,7 +7,7 @@ import DiffNavigator from '@/components/DiffNavigator';
 import DocumentPane from '@/components/DocumentPane';
 import ImagePreviewModal from '@/components/ImagePreviewModal';
 import MobilePaneSwitch from '@/components/MobilePaneSwitch';
-import { SimilarDiffModal } from '@/components/ReviewModals';
+import { ConfirmModal, SimilarDiffModal } from '@/components/ReviewModals';
 import TableHintTip from '@/components/TableHintTip';
 import { deploymentConfig } from '@/config/deploymentConfig';
 import { readSavedUserSettings, type UserSettings, writeSavedUserSettings } from '@/config/userSettings';
@@ -67,6 +67,7 @@ export default function App() {
   const [mobilePane, setMobilePane] = useState<PaneSide>('A');
   const [ignoredDiffs, setIgnoredDiffs] = useState<Map<string, IgnoredDiffItem>>(new Map());
   const [similarOpen, setSimilarOpen] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [imagePreview, setImagePreview] = useState<ImagePreview | null>(null);
   const settingsResetNotice = useTimeoutRef();
   const mobilePaneFrame = useAnimationFrameRef();
@@ -492,6 +493,19 @@ export default function App() {
     [clearDiffActionPosition, currentDiff, diffIndex, locateDiff, settings.enableDiffIgnore, summary.total]
   );
 
+  const requestResetDocuments = useCallback(() => {
+    if (hasDocuments) {
+      setConfirmResetOpen(true);
+      return;
+    }
+    resetDocuments();
+  }, [hasDocuments, resetDocuments]);
+
+  const confirmResetDocuments = useCallback(() => {
+    setConfirmResetOpen(false);
+    resetDocuments();
+  }, [resetDocuments]);
+
   return (
     <div className="app-container" style={themeStyle}>
       {deploymentConfig.showHeader && (
@@ -502,7 +516,7 @@ export default function App() {
           settings={settings}
           onSettingsChange={changeSettings}
           onSwapDocuments={swapDocuments}
-          onResetDocuments={resetDocuments}
+          onResetDocuments={requestResetDocuments}
           onSettingsReset={announceSettingsReset}
           onSettingsOpenChange={setSettingsOpen}
         />
@@ -527,11 +541,6 @@ export default function App() {
           </button>
         </div>
       )}
-      <CompareToast
-        message={phase ? i18n.app.comparePhases[phase] : processing ? i18n.app.importing : notice}
-        comparing={processing}
-        onCancel={processing ? cancelProcessing : undefined}
-      />
       {cancelled && ready && (
         <div className="app-task-banner" role="status">
           <span>{hasComparisonResult ? i18n.app.cancelledWithResult : i18n.app.comparisonCancelled}</span>
@@ -565,6 +574,18 @@ export default function App() {
       {hasComparisonResult && <MobilePaneSwitch activePane={mobilePane} i18n={i18n} onChange={changeMobilePane} />}
 
       <main className={`workspace-container ${hasComparisonResult ? 'workspace-container--result' : ''}`}>
+        <CompareToast
+          message={phase ? i18n.app.comparePhases[phase] : processing ? i18n.app.importing : notice}
+          comparing={processing}
+          onCancel={processing ? cancelProcessing : undefined}
+        />
+        <TableHintTip
+          hint={tableHint}
+          open={tableHintOpen}
+          i18n={i18n}
+          onHoldOpen={holdTableHintOpen}
+          onDismiss={hideTableHint}
+        />
         <DocumentPane
           side="A"
           document={documents.A}
@@ -630,6 +651,15 @@ export default function App() {
         }}
         onIgnore={ignoreDiffsById}
       />
+      <ConfirmModal
+        open={confirmResetOpen}
+        title={i18n.app.confirmNewComparisonTitle}
+        message={i18n.app.newComparisonConfirm}
+        confirmLabel={i18n.app.confirmNewComparisonAction}
+        cancelLabel={i18n.app.cancelAction}
+        onConfirm={confirmResetDocuments}
+        onCancel={() => setConfirmResetOpen(false)}
+      />
       {imagePreview && (
         <ImagePreviewModal
           preview={imagePreview}
@@ -637,13 +667,6 @@ export default function App() {
           onClose={() => setImagePreview(null)}
         />
       )}
-      <TableHintTip
-        hint={tableHint}
-        open={tableHintOpen}
-        i18n={i18n}
-        onHoldOpen={holdTableHintOpen}
-        onDismiss={hideTableHint}
-      />
     </div>
   );
 }

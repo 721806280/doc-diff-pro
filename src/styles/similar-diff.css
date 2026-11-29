@@ -11,6 +11,7 @@
   background: var(--popup-backdrop);
   backdrop-filter: blur(12px) saturate(120%);
   -webkit-backdrop-filter: blur(12px) saturate(120%);
+  animation: ddv-fade-in 0.16s ease-out;
 }
 
 .similar-diff-panel {
@@ -24,11 +25,12 @@
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   overflow: hidden;
   border: 1px solid var(--popup-border);
-  border-radius: var(--popup-radius);
+  border-radius: var(--modal-radius);
   background: var(--popup-surface);
   box-shadow: var(--popup-shadow);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  animation: ddv-modal-arrive var(--popup-motion);
 }
 
 .similar-diff-panel__head {
@@ -52,8 +54,8 @@
 
 .similar-diff-panel__title strong {
   color: var(--similar-ink);
-  font-size: 0.9rem;
-  font-weight: 650;
+  font-size: 0.92rem;
+  font-weight: 600;
 }
 
 .similar-diff-panel__title span,
@@ -63,8 +65,9 @@
   background: var(--accent-soft);
   color: var(--accent-strong);
   font-family: 'SF Mono', 'Monaco', monospace;
-  font-size: 0.68rem;
-  font-weight: 750;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .similar-diff-close {
@@ -100,8 +103,8 @@
   min-width: 0;
   padding: 12px 14px;
   color: var(--similar-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.74rem;
+  font-weight: 600;
   border-bottom: 1px solid var(--popup-border);
   background: var(--surface-chip);
 }
@@ -114,8 +117,8 @@
   border-radius: 4px;
   background: var(--accent-soft);
   color: var(--accent-strong);
-  font-size: 0.65rem;
-  font-weight: 750;
+  font-size: 0.7rem;
+  font-weight: 600;
 }
 
 .similar-diff-list {
@@ -137,6 +140,14 @@
   border: 1px solid var(--control-border);
   border-radius: var(--popup-control-radius);
   background: var(--surface-card-solid);
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.similar-diff-list li:hover {
+  border-color: var(--control-border-hover);
+  box-shadow: var(--control-shadow-hover);
 }
 
 .similar-diff-check {
@@ -155,17 +166,41 @@
 }
 
 .similar-diff-check span {
+  position: relative;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--control-border-hover);
+  border: 1.5px solid var(--control-border-hover);
   border-radius: 4px;
   background: var(--surface-card-solid);
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.similar-diff-check span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 8px;
+  height: 4.5px;
+  border-left: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(-45deg) scale(0.75);
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
 }
 
 .similar-diff-check input:checked + span {
-  border-color: var(--accent-border-strong);
-  background: var(--accent);
-  box-shadow: inset 0 0 0 3px #ffffff;
+  border-color: var(--accent);
+  background: var(--gradient-accent);
+}
+
+.similar-diff-check input:checked + span::after {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-45deg) scale(1);
 }
 
 .similar-diff-body {
@@ -234,8 +269,8 @@
 
 .similar-diff-preview span {
   color: var(--similar-muted);
-  font-size: 0.67rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 
 .similar-diff-preview strong {
@@ -249,14 +284,14 @@
 
 .similar-diff-locate,
 .similar-diff-footer button {
-  min-height: 28px;
+  min-height: 30px;
   padding: 0 10px;
   border: 1px solid var(--control-border);
   border-radius: 6px;
   background: var(--control-surface);
-  color: var(--similar-muted);
-  font-size: 0.68rem;
-  font-weight: 750;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -287,8 +322,9 @@
 .similar-diff-selected {
   margin-right: auto;
   color: var(--text-secondary);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .similar-diff-footer .primary {
@@ -316,29 +352,6 @@
   box-shadow: var(--popup-focus-ring);
 }
 
-.similar-diff-overlay-enter-active,
-.similar-diff-overlay-leave-active {
-  transition: opacity var(--popup-motion);
-}
-
-.similar-diff-overlay-enter-from,
-.similar-diff-overlay-leave-to {
-  opacity: 0;
-}
-
-.similar-diff-overlay-enter-active .similar-diff-panel,
-.similar-diff-overlay-leave-active .similar-diff-panel {
-  transition:
-    transform var(--popup-motion),
-    opacity var(--popup-motion);
-}
-
-.similar-diff-overlay-enter-from .similar-diff-panel,
-.similar-diff-overlay-leave-to .similar-diff-panel {
-  opacity: 0;
-  transform: translateY(12px) scale(0.98);
-}
-
 @media (max-width: 720px) {
   .similar-diff-overlay {
     align-items: flex-start;
@@ -348,6 +361,17 @@
   .similar-diff-panel {
     width: calc(100vw - 16px);
     max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+
+  .similar-diff-close {
+    width: 36px;
+    height: 36px;
+  }
+
+  .similar-diff-locate,
+  .similar-diff-footer button {
+    min-height: 36px;
+    padding: 0 12px;
   }
 
   .similar-diff-list li {
@@ -377,10 +401,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .similar-diff-overlay-enter-active,
-  .similar-diff-overlay-leave-active,
-  .similar-diff-overlay-enter-active .similar-diff-panel,
-  .similar-diff-overlay-leave-active .similar-diff-panel {
-    transition: none !important;
+  .similar-diff-overlay,
+  .similar-diff-panel {
+    animation: none !important;
   }
 }

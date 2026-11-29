@@ -14,6 +14,7 @@
   box-shadow: var(--shadow-floating);
   /* `top` is the popover's own edge; only the horizontal centring is a transform. */
   transform: translateX(-50%);
+  animation: ddv-fade-in 0.14s ease-out;
 }
 
 /* The arrow keeps pointing at the difference even when the popover has slid
@@ -74,8 +75,9 @@
   border-radius: 6px;
   background: var(--muted-chip-bg);
   color: var(--muted-chip-text);
-  font-size: 0.68rem;
-  font-weight: 760;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
 }
@@ -94,13 +96,13 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 24px;
+  min-height: 26px;
   padding: 0 8px;
   border: 1px solid transparent;
   border-radius: 6px;
   font-family: inherit;
-  font-size: 0.68rem;
-  font-weight: 750;
+  font-size: 0.72rem;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -170,8 +172,8 @@
   justify-content: center;
   background: var(--accent-soft-strong);
   color: var(--accent-strong);
-  font-size: 0.61rem;
-  font-weight: 800;
+  font-size: 0.68rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -193,28 +195,10 @@
   height: 12px;
 }
 
-.diff-action-popover-enter-active,
-.diff-action-popover-leave-active {
-  transition:
-    opacity var(--popup-motion),
-    transform var(--popup-motion);
-}
-
-.diff-action-popover-enter-from,
-.diff-action-popover-leave-to {
-  opacity: 0;
-  transform: translateX(-50%) translateY(4px);
-}
-
-.diff-action-popover--below.diff-action-popover-enter-from,
-.diff-action-popover--below.diff-action-popover-leave-to {
-  transform: translateX(-50%) translateY(-4px);
-}
-
 @media (max-width: 520px) {
   .diff-action-popover {
     gap: 5px;
-    min-height: 32px;
+    min-height: 40px;
     max-width: calc(100vw - 18px);
     padding: 4px;
   }
@@ -224,14 +208,13 @@
   }
 
   .diff-action-popover__button {
-    min-height: 32px;
-    padding-inline: 10px;
+    min-height: 36px;
+    padding-inline: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .diff-action-popover-enter-active,
-  .diff-action-popover-leave-active {
-    transition: none !important;
+  .diff-action-popover {
+    animation: none !important;
   }
 }

@@ -96,9 +96,24 @@ export default memo(function DiffNavigator({
                 className={`summary-chip layout-noise ${layoutOpen ? 'active' : ''}`}
                 title={i18n.diffNavigator.layoutNoiseTitle}
                 aria-expanded={layoutOpen}
+                aria-haspopup="dialog"
                 onClick={() => setLayoutOpen((value) => !value)}
               >
-                {i18n.diffNavigator.layoutNoiseFiltered(summary.layoutNoiseFiltered)}
+                <span>{i18n.diffNavigator.layoutNoiseFiltered(summary.layoutNoiseFiltered)}</span>
+                <svg
+                  className="summary-chip__chevron"
+                  width="10"
+                  height="10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
               </button>
             )}
             {ignoredCount > 0 && (
@@ -110,7 +125,21 @@ export default memo(function DiffNavigator({
                 aria-haspopup="dialog"
                 onClick={() => setIgnoredOpen((value) => !value)}
               >
-                {i18n.diffNavigator.ignoredDiffs(ignoredCount)}
+                <span>{i18n.diffNavigator.ignoredDiffs(ignoredCount)}</span>
+                <svg
+                  className="summary-chip__chevron"
+                  width="10"
+                  height="10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
               </button>
             )}
           </div>

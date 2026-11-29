@@ -9,7 +9,7 @@ import { createEmptyDocument } from '@/services/documentFile';
 import type { PlacementSize } from '@/utils/diffActionPlacement';
 import DiffActionPopover from './DiffActionPopover';
 import DiffNavigator from './DiffNavigator';
-import { IgnoredDiffModal, LayoutNoiseModal, SimilarDiffModal } from './ReviewModals';
+import { ConfirmModal, IgnoredDiffModal, LayoutNoiseModal, SimilarDiffModal } from './ReviewModals';
 
 const renders = createRenderRegistry();
 
@@ -445,6 +445,30 @@ describe('review components', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });
     expect(events).toEqual(['locate:diff-2', 'close']);
+  });
+
+  it('confirms or cancels from the confirmation dialog', () => {
+    const events: string[] = [];
+    renders.render(
+      <ConfirmModal
+        open
+        title="开始新的比对"
+        message="清空两份文档并开始新的比对吗？"
+        confirmLabel="清空文档"
+        cancelLabel="取消"
+        onConfirm={() => events.push('confirm')}
+        onCancel={() => events.push('cancel')}
+      />
+    );
+    expect(document.body.querySelector('[role="alertdialog"]')).not.toBeNull();
+    act(() => document.body.querySelector<HTMLButtonElement>('.confirm-dialog-confirm')?.click());
+    act(() => document.body.querySelector<HTMLButtonElement>('.confirm-dialog-cancel')?.click());
+    act(() => document.body.querySelector<HTMLButtonElement>('.confirm-dialog-close')?.click());
+    act(() => document.body.querySelector<HTMLElement>('.confirm-dialog-overlay')?.click());
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(events).toEqual(['confirm', 'cancel', 'cancel', 'cancel', 'cancel']);
   });
 });
 

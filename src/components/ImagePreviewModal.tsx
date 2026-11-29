@@ -437,6 +437,11 @@ export default function ImagePreviewModal({
                   >
                     {fileNames[side]}
                   </h2>
+                  {ready && source && source.width > 0 && source.height > 0 && (
+                    <span className="image-preview-dimensions">
+                      {source.width} × {source.height}
+                    </span>
+                  )}
                   {side === controlsSide && (
                     <div className="image-preview-header-actions">
                       <button
@@ -555,6 +560,11 @@ export default function ImagePreviewModal({
               >
                 <PreviewIcon name="zoomOut" />
               </button>
+              {canControl && (
+                <span className="image-preview-zoom-value" aria-hidden="true">
+                  {Math.round(activeView.scale * 100)}%
+                </span>
+              )}
               <button
                 type="button"
                 aria-label={copy.actualSize}

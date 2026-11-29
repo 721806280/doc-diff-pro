@@ -190,6 +190,23 @@ export default function AppHeader({
       </button>
 
       <div ref={controlRef} className="header-actions">
+        <button
+          type="button"
+          className={`toolbar-granularity-chip ${open ? 'active' : ''}`}
+          title={i18n.header.granularityOptions[settings.diffGranularity]}
+          aria-label={`${i18n.header.diffGranularityLabel}: ${i18n.header.granularityCompactOptions[settings.diffGranularity]}`}
+          aria-expanded={open}
+          onClick={(event) => {
+            if (open) closeSettings();
+            else {
+              event.currentTarget.focus({ preventScroll: true });
+              setOpen(true);
+            }
+          }}
+        >
+          <span>{i18n.header.granularityCompactOptions[settings.diffGranularity]}</span>
+        </button>
+
         {canSwapDocuments && (
           <button
             type="button"
@@ -210,6 +227,33 @@ export default function AppHeader({
               <path d="M15 4l3 3-3 3" />
               <path d="M17 17H6" />
               <path d="M9 14l-3 3 3 3" />
+            </svg>
+          </button>
+        )}
+
+        {canResetDocuments && (
+          <button
+            type="button"
+            className="toolbar-icon-button clear-documents-trigger"
+            aria-label={i18n.header.clearDocumentsTitle}
+            title={i18n.header.clearDocumentsTitle}
+            onClick={() => {
+              closeSettings(false);
+              onResetDocuments();
+            }}
+          >
+            <svg
+              className="session-action-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+            >
+              <path d="M4 7h16" />
+              <path d="M10 11v6M14 11v6" />
+              <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+              <path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
             </svg>
           </button>
         )}
@@ -245,6 +289,7 @@ export default function AppHeader({
               <path d="M4.5 16h15" />
               <circle cx="15" cy="16" r="2.4" fill="var(--bg-panel-solid)" />
             </svg>
+            {!usingDefaults && <span className="settings-trigger__dot" aria-hidden="true" />}
           </button>
 
           {open && (
@@ -431,6 +476,25 @@ export default function AppHeader({
                   )}
                 </div>
               </fieldset>
+
+              <div className="settings-shortcuts" aria-label={i18n.header.shortcutsLabel}>
+                <div className="settings-shortcuts__row">
+                  <span>{i18n.header.shortcutNavigate}</span>
+                  <span className="settings-shortcuts__keys">
+                    <kbd>Alt</kbd>
+                    <kbd>↑</kbd>
+                    <kbd>↓</kbd>
+                  </span>
+                </div>
+                {settings.enableDiffIgnore && (
+                  <div className="settings-shortcuts__row">
+                    <span>{i18n.header.shortcutIgnore}</span>
+                    <span className="settings-shortcuts__keys">
+                      <kbd>I</kbd>
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

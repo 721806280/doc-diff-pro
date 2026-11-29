@@ -334,3 +334,68 @@ export function SimilarDiffModal({
     document.body
   );
 }
+
+export function ConfirmModal({
+  open,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  onCancel
+}: {
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const { messages: i18n } = useI18n();
+  const panelRef = useRef<HTMLElement>(null);
+  useDialog(open, panelRef, onCancel);
+  if (!open) return null;
+  return createPortal(
+    <div
+      className="confirm-dialog-overlay"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+    >
+      <section
+        ref={panelRef}
+        className="confirm-dialog-panel"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        aria-describedby="confirm-dialog-message"
+      >
+        <div className="confirm-dialog-head">
+          <strong id="confirm-dialog-title">{title}</strong>
+          <button
+            type="button"
+            className="confirm-dialog-close"
+            aria-label={i18n.diffNavigator.closeDetails}
+            title={i18n.diffNavigator.closeDetails}
+            onClick={onCancel}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+        <p id="confirm-dialog-message" className="confirm-dialog-message">
+          {message}
+        </p>
+        <div className="confirm-dialog-actions">
+          <button type="button" className="confirm-dialog-cancel" onClick={onCancel}>
+            {cancelLabel}
+          </button>
+          <button type="button" className="confirm-dialog-confirm" onClick={onConfirm}>
+            {confirmLabel}
+          </button>
+        </div>
+      </section>
+    </div>,
+    document.body
+  );
+}

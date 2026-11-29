@@ -398,21 +398,7 @@ describe('useDocumentSession', () => {
     expect(mocks.loadSampleDocuments).not.toHaveBeenCalled();
   });
 
-  it('keeps the documents when the reset confirmation is declined', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const { result, onNotice } = mountSession();
-
-    await act(async () => {
-      await result.current.handleFile('A', docxFile('keep.docx'));
-    });
-    act(() => result.current.resetDocuments());
-
-    expect(result.current.documents.A.name).toBe('keep.docx');
-    expect(onNotice).not.toHaveBeenCalledWith(i18n.app.notices.newComparisonStarted);
-  });
-
-  it('clears both panes when the reset confirmation is accepted', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('clears both panes on reset', async () => {
     const { result, onNotice } = mountSession();
 
     await act(async () => {

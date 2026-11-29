@@ -344,7 +344,6 @@ export function useDocumentSession({
   }, [handleFile, hasDocuments, i18n, loadingSample, onNotice]);
 
   const resetDocuments = useCallback(() => {
-    if (hasDocuments && !window.confirm(i18n.app.newComparisonConfirm)) return;
     onBeforeDocumentChange();
     cancelLoading();
     documentErrors.current = {};
@@ -352,7 +351,7 @@ export function useDocumentSession({
     adoptImageUrls('B', []);
     setDocuments({ A: createEmptyDocument(), B: createEmptyDocument() });
     onNotice(i18n.app.notices.newComparisonStarted);
-  }, [adoptImageUrls, cancelLoading, hasDocuments, i18n, onBeforeDocumentChange, onNotice]);
+  }, [adoptImageUrls, cancelLoading, i18n, onBeforeDocumentChange, onNotice]);
 
   const swapDocuments = useCallback(() => {
     if (!ready) return;

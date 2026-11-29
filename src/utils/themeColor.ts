@@ -155,14 +155,14 @@ export const THEME_TOKENS: Record<ThemeColor, ThemeToken> = {
     light: {
       accent: '#0f766e',
       accentRgb: '15, 118, 110',
-      accentStrong: '#0d9488'
+      accentStrong: '#115e59'
     },
     dark: {
       accent: '#2dd4bf',
       accentRgb: '45, 212, 191',
       accentStrong: '#99f6e4',
-      gradientStart: '#0f766e',
-      gradientEnd: '#0d9488'
+      gradientStart: '#115e59',
+      gradientEnd: '#0f766e'
     }
   },
   rose: {
@@ -189,8 +189,8 @@ export const THEME_TOKENS: Record<ThemeColor, ThemeToken> = {
       accent: '#f59e0b',
       accentRgb: '245, 158, 11',
       accentStrong: '#fde68a',
-      gradientStart: '#b45309',
-      gradientEnd: '#d97706'
+      gradientStart: '#92400e',
+      gradientEnd: '#b45309'
     }
   }
 };

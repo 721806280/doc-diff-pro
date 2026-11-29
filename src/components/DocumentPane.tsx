@@ -168,7 +168,7 @@ export default memo(function DocumentPane({
           <span className="bullet" />
           <span className="main-title">{copy.title}</span>
           {document.name ? (
-            <div className="file-badge-inline" title={document.name}>
+            <div className="file-badge-inline" title={meta ? `${document.name} (${meta})` : document.name}>
               <svg
                 className="icon-file"
                 width="12"
@@ -182,6 +182,7 @@ export default memo(function DocumentPane({
                 <polyline points="14 2 14 8 20 8" />
               </svg>
               <span className="file-name-text">{document.name}</span>
+              {meta && <span className="file-meta-text">{meta}</span>}
             </div>
           ) : (
             <span className="file-badge-empty">{copy.emptyLabel}</span>
@@ -189,7 +190,9 @@ export default memo(function DocumentPane({
         </div>
         {document.name && (
           <div className="indicator-group">
-            <span className={`status-chip ${document.status}`}>{statusLabel}</span>
+            {!(hasResult && document.status === 'ready') && (
+              <span className={`status-chip ${document.status}`}>{statusLabel}</span>
+            )}
             {document.warnings.length > 0 && (
               <NoticeChip
                 label={i18n.documentPane.conversionWarningCount(document.warnings.length)}
@@ -349,15 +352,7 @@ export default memo(function DocumentPane({
                   <p>{document.error}</p>
                 </div>
               </div>
-            ) : (
-              <div className="waiting-card">
-                <div className="pulse-dot" />
-                <p>
-                  <span>{copy.waitingText}</span>
-                  {meta && <small>{meta}</small>}
-                </p>
-              </div>
-            )}
+            ) : null}
           </div>
         ) : (
           <>
@@ -369,6 +364,27 @@ export default memo(function DocumentPane({
           </>
         )}
       </div>
+      {allowFileInput && dragging && Boolean(displayHtml) && (
+        <div className="pane-drop-overlay" aria-hidden="true">
+          <div className="pane-drop-overlay__card">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 16V4" />
+              <path d="M8 8l4-4 4 4" />
+              <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+            </svg>
+            <span>{i18n.documentPane.dropToReplace}</span>
+          </div>
+        </div>
+      )}
     </section>
   );
 });
