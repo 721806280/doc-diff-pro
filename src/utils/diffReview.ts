@@ -40,6 +40,11 @@ export function resolveReviewShortcut(
   return event.key.toLowerCase() === 'i' ? 'toggle-ignore' : null;
 }
 
+export function getReviewNavigationModifier(): 'Option' | 'Alt' {
+  // Browsers report Option as altKey, but Apple keyboards label it Option.
+  return /^(Mac|iPhone|iPad|iPod)/.test(navigator.platform) ? 'Option' : 'Alt';
+}
+
 export function diffReviewId(index: number): string {
   return diffId(index);
 }

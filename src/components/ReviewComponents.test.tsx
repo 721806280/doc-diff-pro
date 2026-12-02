@@ -132,7 +132,7 @@ describe('review components', () => {
     expect(host.textContent).toContain('差异 2/3');
     const nav = host.querySelectorAll<HTMLButtonElement>('.btn-action-nav');
     expect(nav[0]?.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp');
-    expect(nav[1]?.title).toContain('Alt+↓');
+    expect(nav[1]?.title).toMatch(/(?:Option|Alt) \+ ↓/);
     const ignored = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
       button.textContent?.includes('忽略 1')
     );

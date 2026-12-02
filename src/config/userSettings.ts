@@ -29,7 +29,7 @@ export type ComparisonRules = Pick<
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   diffGranularity: 'char',
   themeColor: 'indigo',
-  appearanceMode: 'light',
+  appearanceMode: 'auto',
   ignoreSpaces: true,
   ignoreFullHalfWidth: true,
   filterLayoutNoise: false,

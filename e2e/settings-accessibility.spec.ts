@@ -2,6 +2,43 @@ import { expect, test } from '@playwright/test';
 
 test.use({ locale: 'zh-CN' });
 
+test('follows system appearance by default, persists manual modes, and restores automatic appearance', async ({
+  page
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('./');
+  const root = page.locator('html');
+  const night = page.getByRole('button', { name: '切换到夜间模式', exact: true });
+  const auto = page.getByRole('button', { name: '切换到自动模式（跟随系统）', exact: true });
+  const day = page.getByRole('button', { name: '切换到日间模式', exact: true });
+  await expect(day).toBeVisible();
+  await expect(root).toHaveCSS('color-scheme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(root).toHaveCSS('color-scheme', 'light');
+
+  await day.click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(root).toHaveCSS('color-scheme', 'light');
+  await night.click();
+  await expect(root).toHaveCSS('color-scheme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.reload();
+  await expect(auto).toBeVisible();
+  await expect(root).toHaveCSS('color-scheme', 'dark');
+
+  await auto.click();
+  await expect(root).toHaveCSS('color-scheme', 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(root).toHaveCSS('color-scheme', 'dark');
+  await day.click();
+  await expect(root).toHaveCSS('color-scheme', 'light');
+
+  await page.getByRole('button', { name: '比对设置', exact: true }).click();
+  await page.getByRole('button', { name: '恢复默认比对设置', exact: true }).click();
+  await expect(day).toBeVisible();
+  await expect(root).toHaveCSS('color-scheme', 'dark');
+});
+
 test('keeps settings and the last option inside narrow and short viewports', async ({ page }) => {
   await page.goto('./');
   for (const viewport of [

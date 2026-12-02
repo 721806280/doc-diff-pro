@@ -1,9 +1,9 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_USER_SETTINGS } from '@/config/userSettings';
+import { DEFAULT_USER_SETTINGS, type UserSettings } from '@/config/userSettings';
 import { setLocale } from '@/i18n';
 import { createRenderRegistry } from '@/test-utils/renderReact';
-import AppHeader, { type HeaderSettings } from './AppHeader';
+import AppHeader from './AppHeader';
 
 const renders = createRenderRegistry();
 
@@ -13,6 +13,7 @@ afterEach(() => {
   renders.cleanup();
   setLocale('zh-CN');
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('AppHeader', () => {
@@ -37,6 +38,21 @@ describe('AppHeader', () => {
     expect(
       Array.from(host.querySelectorAll('.settings-section--framed > legend')).map((node) => node.textContent?.trim())
     ).toEqual(['比对粒度', '比对规则', '查看方式']);
+  });
+
+  it.each([
+    ['MacIntel', '⌥ + ↑ / ↓', 'Option + ↑ / ↓'],
+    ['Win32', 'Alt + ↑ / ↓', 'Alt + ↑ / ↓'],
+    ['Linux x86_64', 'Alt + ↑ / ↓', 'Alt + ↑ / ↓']
+  ])('displays a single navigation shortcut for %s', (platform, shortcut, title) => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+    const { host } = mountHeader();
+    act(() => host.querySelector<HTMLButtonElement>('.settings-trigger')?.click());
+    const rows = host.querySelectorAll('.settings-shortcuts__row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.querySelector('dt')?.textContent).toBe('差异导航');
+    expect(rows[0]?.querySelector('kbd')?.textContent).toBe(shortcut);
+    expect(rows[0]?.querySelector('kbd')?.title).toBe(title);
   });
 
   it('resets from the brand after its motion', () => {
@@ -129,7 +145,7 @@ describe('AppHeader', () => {
     act(() => host.querySelector<HTMLButtonElement>('.settings-trigger')?.click());
     act(() => host.querySelector<HTMLButtonElement>('.appearance-trigger')?.click());
     expect(host.querySelector('.settings-popover')).toBeNull();
-    expect(events).toContain('appearanceMode:dark');
+    expect(events).toContain('appearanceMode:light');
 
     const github = host.querySelector<HTMLAnchorElement>('.github-link')!;
     github.addEventListener('click', (event) => event.preventDefault());
@@ -199,15 +215,15 @@ describe('AppHeader', () => {
 
 function mountHeader(
   overrides: Partial<
-    HeaderSettings & { canSwapDocuments: boolean; canResetDocuments: boolean; showGithubLink: boolean }
+    UserSettings & { canSwapDocuments: boolean; canResetDocuments: boolean; showGithubLink: boolean }
   > = {},
   events: string[] = []
 ) {
-  const settings: HeaderSettings = { ...DEFAULT_USER_SETTINGS, ...overrides };
-  const settingsChanges: HeaderSettings[] = [];
-  const onSettingsChange = (nextSettings: HeaderSettings) => {
+  const settings: UserSettings = { ...DEFAULT_USER_SETTINGS, ...overrides };
+  const settingsChanges: UserSettings[] = [];
+  const onSettingsChange = (nextSettings: UserSettings) => {
     settingsChanges.push(nextSettings);
-    (Object.keys(settings) as Array<keyof HeaderSettings>).forEach((key) => {
+    (Object.keys(settings) as Array<keyof UserSettings>).forEach((key) => {
       if (settings[key] !== nextSettings[key]) events.push(`${key}:${nextSettings[key]}`);
     });
   };

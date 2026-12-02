@@ -136,13 +136,17 @@ const en = {
       loose: 'Match at 62% or above. More candidates that need closer review.'
     },
     githubLabel: 'Open GitHub repository',
-    switchToLightMode: 'Switch to light mode',
-    switchToNightMode: 'Switch to night mode',
+    switchAppearanceMode: {
+      light: 'Switch to light mode',
+      dark: 'Switch to night mode',
+      auto: 'Switch to automatic mode (follow system)'
+    },
+    autoAppearanceLabel: 'Automatic mode (follow system)',
     languageLabel: 'Interface language',
     english: 'EN',
     chinese: '中文',
     shortcutsLabel: 'Shortcuts',
-    shortcutNavigate: 'Previous / next difference',
+    shortcutNavigate: 'Difference navigation',
     shortcutIgnore: 'Ignore / restore current'
   },
   documentPane: {
@@ -569,13 +573,17 @@ const zhCN: I18nMessages = {
       loose: '匹配度不低于 62%，候选更多，需要更仔细确认'
     },
     githubLabel: '打开 GitHub 仓库',
-    switchToLightMode: '切换到日间模式',
-    switchToNightMode: '切换到夜间模式',
+    switchAppearanceMode: {
+      light: '切换到日间模式',
+      dark: '切换到夜间模式',
+      auto: '切换到自动模式（跟随系统）'
+    },
+    autoAppearanceLabel: '自动模式（跟随系统）',
     languageLabel: '界面语言',
     english: 'EN',
     chinese: '中文',
     shortcutsLabel: '快捷键',
-    shortcutNavigate: '切换上 / 下一处差异',
+    shortcutNavigate: '差异导航',
     shortcutIgnore: '忽略 / 恢复当前差异'
   },
   documentPane: {

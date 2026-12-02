@@ -41,6 +41,7 @@ test('cancels a comparison and retries without importing the files again', async
     const task = page.locator('.compare-toast');
     await expect(task).toContainText('正在比对正文');
     await page.screenshot({ path: testInfo.outputPath('task-active.png'), animations: 'disabled' });
+    await page.getByRole('button', { name: '切换到日间模式', exact: true }).click();
     await page.getByRole('button', { name: '切换到夜间模式', exact: true }).click();
     const cancel = task.getByRole('button', { name: '取消', exact: true });
     await cancel.focus();

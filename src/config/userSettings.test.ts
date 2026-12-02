@@ -36,7 +36,7 @@ describe('userSettings', () => {
   });
 
   it('returns defaults when nothing has been saved', () => {
-    expect(readSavedUserSettings()).toEqual(DEFAULT_USER_SETTINGS);
+    expect(readSavedUserSettings()).toEqual({ ...DEFAULT_USER_SETTINGS, appearanceMode: 'auto' });
   });
 
   it('reads and validates saved settings', () => {
@@ -96,7 +96,7 @@ describe('userSettings', () => {
     expect(readSavedUserSettings()).toEqual({
       diffGranularity: 'char',
       themeColor: 'indigo',
-      appearanceMode: 'light',
+      appearanceMode: 'auto',
       ignoreSpaces: true,
       ignoreFullHalfWidth: false,
       filterLayoutNoise: false,

@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_USER_SETTINGS, type UserSettings } from '@/config/userSettings';
 import { useI18n } from '@/i18n';
+import { getReviewNavigationModifier } from '@/utils/diffReview';
 import { createFocusTrap } from '@/utils/focusTrap';
 import { handleRadioGroupKeyDown } from '@/utils/radioGroup';
-import { getThemeSwatchStyle, THEME_COLORS } from '@/utils/themeColor';
-
-export type HeaderSettings = UserSettings;
+import { getThemeSwatchStyle, THEME_COLORS, type AppearanceMode } from '@/utils/themeColor';
 
 type AppHeaderProps = {
   canSwapDocuments: boolean;
   canResetDocuments: boolean;
   showGithubLink: boolean;
-  settings: HeaderSettings;
+  settings: UserSettings;
   onSettingsChange: (settings: UserSettings) => void;
   onSwapDocuments: () => void;
   onResetDocuments: () => void;
@@ -20,6 +19,7 @@ type AppHeaderProps = {
 };
 
 const GITHUB_REPOSITORY_URL = 'https://github.com/721806280/doc-diff-pro';
+const NEXT_APPEARANCE_MODE: Record<AppearanceMode, AppearanceMode> = { light: 'dark', dark: 'auto', auto: 'light' };
 type SimilarOption = UserSettings['similarDiffLevel'] | 'off';
 const SIMILAR_OPTIONS: SimilarOption[] = ['off', 'strict', 'balanced', 'loose'];
 
@@ -44,10 +44,13 @@ export default function AppHeader({
   const brandResetTimer = useRef<number | null>(null);
 
   const usingDefaults = Object.entries(DEFAULT_USER_SETTINGS).every(
-    ([key, value]) => settings[key as keyof HeaderSettings] === value
+    ([key, value]) => settings[key as keyof UserSettings] === value
   );
-  const appearanceLabel =
-    settings.appearanceMode === 'dark' ? i18n.header.switchToLightMode : i18n.header.switchToNightMode;
+  const nextAppearanceMode = NEXT_APPEARANCE_MODE[settings.appearanceMode];
+  const appearanceLabel = i18n.header.switchAppearanceMode[nextAppearanceMode];
+  const appearanceTitle =
+    settings.appearanceMode === 'auto' ? `${i18n.header.autoAppearanceLabel} · ${appearanceLabel}` : appearanceLabel;
+  const navigationModifier = getReviewNavigationModifier();
 
   useEffect(() => {
     onSettingsOpenChange(open);
@@ -460,62 +463,64 @@ export default function AppHeader({
                 </div>
               </fieldset>
 
-              <div className="settings-shortcuts" aria-label={i18n.header.shortcutsLabel}>
+              <dl className="settings-shortcuts" aria-label={i18n.header.shortcutsLabel}>
                 <div className="settings-shortcuts__row">
-                  <span>{i18n.header.shortcutNavigate}</span>
-                  <span className="settings-shortcuts__keys">
-                    <kbd>Alt</kbd>
-                    <kbd>↑</kbd>
-                    <kbd>↓</kbd>
-                  </span>
+                  <dt>{i18n.header.shortcutNavigate}</dt>
+                  <dd>
+                    <kbd title={`${navigationModifier} + ↑ / ↓`}>
+                      {navigationModifier === 'Option' ? '⌥' : navigationModifier} + ↑ / ↓
+                    </kbd>
+                  </dd>
                 </div>
                 {settings.enableDiffIgnore && (
                   <div className="settings-shortcuts__row">
-                    <span>{i18n.header.shortcutIgnore}</span>
-                    <span className="settings-shortcuts__keys">
+                    <dt>{i18n.header.shortcutIgnore}</dt>
+                    <dd>
                       <kbd>I</kbd>
-                    </span>
+                    </dd>
                   </div>
                 )}
-              </div>
+              </dl>
             </div>
           )}
         </div>
 
         <button
           type="button"
-          className={`toolbar-icon-button appearance-trigger ${settings.appearanceMode === 'dark' ? 'active' : ''}`}
+          className="toolbar-icon-button appearance-trigger"
           aria-label={appearanceLabel}
-          title={appearanceLabel}
+          title={appearanceTitle}
           onClick={() => {
             closeSettings(false);
-            updateSetting('appearanceMode', settings.appearanceMode === 'dark' ? 'light' : 'dark');
+            updateSetting('appearanceMode', nextAppearanceMode);
           }}
         >
-          {settings.appearanceMode === 'dark' ? (
-            <svg
-              className="appearance-icon appearance-icon--sun"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.85"
-            >
-              <circle cx="12" cy="12" r="4.2" />
-              <path d="M12 3.2v2.1M12 18.7v2.1M4.2 12h2.1M17.7 12h2.1M6.45 6.45l1.5 1.5M16.05 16.05l1.5 1.5M17.55 6.45l-1.5 1.5M7.95 16.05l-1.5 1.5" />
-            </svg>
-          ) : (
-            <svg
-              className="appearance-icon appearance-icon--moon"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-            >
-              <path d="M20.45 14.65A8.2 8.2 0 0 1 9.35 3.55A8.65 8.65 0 1 0 20.45 14.65z" />
-            </svg>
-          )}
+          <svg
+            className="appearance-icon"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {settings.appearanceMode === 'light' && (
+              <>
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.4 1.4m9.92 9.92 1.4 1.4m0-12.72-1.4 1.4m-9.92 9.92-1.4 1.4" />
+              </>
+            )}
+            {settings.appearanceMode === 'dark' && (
+              <path d="M20.4 13.75A8.6 8.6 0 1 1 10.25 3.6a7.5 7.5 0 0 0 10.15 10.15Z" />
+            )}
+            {settings.appearanceMode === 'auto' && (
+              <>
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M12 3.5a8.5 8.5 0 0 1 0 17V3.5Z" fill="currentColor" stroke="none" />
+              </>
+            )}
+          </svg>
         </button>
 
         <button

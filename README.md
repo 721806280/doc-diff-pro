@@ -43,7 +43,7 @@ Document parsing, text normalization, diffing, and highlighting run in the brows
 - 🖼️ Embedded image comparison with adaptive single/paired previews, linked or independent zoom, rotation, flips, reset, and visual similarity details.
 - 🧮 Native Word equations are rendered as MathML and compared; document conversion preserves supported paragraph and table alignment.
 - 🔗 Link destinations, superscripts, subscripts, and explicit inline breaks participate in comparison.
-- 🎨 English and Chinese UI, theme presets, and light/dark appearance with locally saved preferences.
+- 🎨 English and Chinese UI, theme presets, and light, dark, or automatic appearance. Appearance follows the system by default, and preferences are saved locally.
 - 🔌 Runtime deployment configuration and browser `File` input for embedding in third-party systems.
 
 ## ⚡ Quick Start
@@ -51,7 +51,7 @@ Document parsing, text normalization, diffing, and highlighting run in the brows
 1. Open the [live demo](https://721806280.github.io/doc-diff-pro/) or run the app locally.
 2. Upload or drop a baseline and revised document, or select the bundled sample. Comparison starts automatically when both documents are ready.
 3. Adjust the review level and normalization rules as needed. Character mode, whitespace ignore, width normalization, the difference map, and synchronized scrolling are enabled by default; layout filtering is off.
-4. Review changes through the result bar, difference map, or previous/next buttons. Use `Alt+↑` and `Alt+↓` for keyboard navigation.
+4. Review changes through the result bar, difference map, or previous/next buttons. Use `Option+↑` and `Option+↓` on macOS or `Alt+↑` and `Alt+↓` on Windows and Linux.
 5. After enabling `Difference ignore`, click a difference to ignore or restore it, or press `I` to toggle the current difference. Ignore state belongs to the current comparison and is cleared when the comparison is recalculated.
 
 The bundled samples are two versions of a software-services procurement contract. Figures sit beside the clauses they explain: an unchanged service workflow, a payment plan revised from RMB 1 million to RMB 1.2 million, a removed acceptance rule, and a newly added data-incident response obligation. The diagrams include labels, units, and clause references, with high-resolution images for enlarged previews. Rebuild them from the contract data with `python3 scripts/build_sample_images.py` after installing the project dependencies and Chrome.

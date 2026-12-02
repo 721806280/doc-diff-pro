@@ -67,6 +67,7 @@ test('opens the paired images from either side and returns to the clicked figure
     }
     await expect(figure.locator('..')).toHaveClass(/focus-diff/);
   }
+  await page.getByRole('button', { name: '切换到日间模式', exact: true }).click();
   await page.getByRole('button', { name: '切换到夜间模式', exact: true }).click();
   await showDocument(page, 'A', isMobile);
   await original.click();

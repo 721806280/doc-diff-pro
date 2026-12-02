@@ -40,7 +40,7 @@ describe('themeColor', () => {
   it('applies and clears theme variables as one set', () => {
     const element = document.createElement('div');
 
-    applyThemeVariables(element.style, 'teal', 'dark');
+    applyThemeVariables(element.style, getThemeStyle('teal', 'dark'));
 
     expect(element.style.getPropertyValue('--accent')).toBe('#2dd4bf');
     expect(element.style.getPropertyValue('--accent-strong')).toBe('#99f6e4');

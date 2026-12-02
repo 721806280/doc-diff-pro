@@ -218,7 +218,6 @@
 }
 
 .toolbar-icon-button:hover,
-.appearance-trigger.active,
 .settings-trigger.active {
   color: var(--accent);
 }
@@ -317,19 +316,9 @@
 }
 
 .appearance-icon {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
   display: block;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.appearance-icon--sun {
-  transform: rotate(8deg);
-}
-
-.appearance-icon--moon {
-  transform: none;
 }
 
 .settings-popover {
@@ -776,37 +765,31 @@
 
 .settings-shortcuts {
   display: grid;
-  gap: 5px;
-  padding: 8px 8px 4px;
+  gap: 6px;
+  margin: 0;
+  padding: 9px 6px 2px;
   border-top: 1px solid var(--border-subtle);
 }
 
 .settings-shortcuts__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--text-tertiary);
-  font-size: 0.7rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 10px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.4;
 }
 
-.settings-shortcuts__keys {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
+.settings-shortcuts dd {
+  margin: 0;
 }
 
 .settings-shortcuts kbd {
-  padding: 1px 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 4px;
-  background: var(--surface-chip);
-  color: var(--text-secondary);
-  font-family: 'SF Mono', 'Monaco', monospace;
-  font-size: 0.66rem;
+  color: var(--text-primary);
+  font: inherit;
   font-weight: 600;
-  line-height: 1.4;
+  white-space: nowrap;
 }
 
 @media (max-width: 820px) {
@@ -889,7 +872,6 @@
   .brand-logo-glow svg,
   .toolbar-icon-button,
   .toolbar-icon-button::after,
-  .appearance-icon,
   .language-icon__symbol,
   .granularity-segmented__option,
   .settings-reset-button,

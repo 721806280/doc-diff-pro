@@ -15,6 +15,7 @@ import { useI18n } from '@/i18n';
 import { useComparisonSession } from '@/hooks/useComparisonSession';
 import { useAnimationFrameRef } from '@/hooks/useAnimationFrameRef';
 import { useAutoClearNotice } from '@/hooks/useAutoClearNotice';
+import { useColorScheme } from '@/hooks/useColorScheme';
 import { useComparisonResultIndex } from '@/hooks/useComparisonResultIndex';
 import { useComparisonLayout } from '@/hooks/useComparisonLayout';
 import { useDiffActionPosition } from '@/hooks/useDiffActionPosition';
@@ -95,7 +96,7 @@ export default function App() {
 
   const {
     themeColor,
-    appearanceMode: appearance,
+    appearanceMode,
     ignoreSpaces,
     ignoreFullHalfWidth: ignoreWidth,
     syncScroll,
@@ -105,6 +106,8 @@ export default function App() {
     enableSimilarDiffs,
     similarDiffLevel
   } = settings;
+  const appearance = useColorScheme(appearanceMode);
+  const themeStyle = useMemo(() => getThemeStyle(themeColor, appearance), [appearance, themeColor]);
 
   const allowsLocalInput = deploymentConfig.documentInput !== 'external';
   const allowsExternalApi = deploymentConfig.documentInput !== 'local';
@@ -124,9 +127,9 @@ export default function App() {
   }, [i18n, locale]);
 
   useEffect(() => {
-    applyThemeVariables(document.documentElement.style, themeColor, appearance);
+    applyThemeVariables(document.documentElement.style, themeStyle);
     return () => clearThemeVariables(document.documentElement.style);
-  }, [appearance, themeColor]);
+  }, [themeStyle]);
 
   useEffect(() => {
     writeSavedUserSettings(settings);
@@ -542,7 +545,6 @@ export default function App() {
     },
     [locateDiff, matchesFilter]
   );
-  const themeStyle = getThemeStyle(themeColor, appearance) as React.CSSProperties;
 
   const changeSettings = useCallback(
     (nextSettings: UserSettings): void => {
@@ -570,7 +572,7 @@ export default function App() {
   }, [resetDocuments]);
 
   return (
-    <div className="app-container" style={themeStyle}>
+    <div className="app-container" style={themeStyle as React.CSSProperties}>
       {deploymentConfig.showHeader && (
         <AppHeader
           canSwapDocuments={ready && !comparing}

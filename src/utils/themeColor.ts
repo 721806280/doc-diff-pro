@@ -1,8 +1,9 @@
 export const THEME_COLORS = ['indigo', 'blue', 'teal', 'rose', 'amber'] as const;
-export const APPEARANCE_MODES = ['light', 'dark'] as const;
+const APPEARANCE_MODES = ['light', 'dark', 'auto'] as const;
 
 export type ThemeColor = (typeof THEME_COLORS)[number];
 export type AppearanceMode = (typeof APPEARANCE_MODES)[number];
+export type ColorScheme = Exclude<AppearanceMode, 'auto'>;
 
 type ThemeToken = {
   light: ThemeAccentToken;
@@ -17,7 +18,7 @@ type ThemeAccentToken = {
   gradientEnd?: string;
 };
 
-export const ACCENT_STYLE_PROPERTIES = [
+const ACCENT_STYLE_PROPERTIES = [
   '--accent',
   '--accent-rgb',
   '--accent-strong',
@@ -119,10 +120,10 @@ export const APPEARANCE_STYLE_PROPERTIES = [
 
 export const THEME_STYLE_PROPERTIES = [...ACCENT_STYLE_PROPERTIES, ...APPEARANCE_STYLE_PROPERTIES] as const;
 
-export type ThemeStyle = Record<(typeof THEME_STYLE_PROPERTIES)[number], string>;
+type ThemeStyle = Record<(typeof THEME_STYLE_PROPERTIES)[number], string>;
 type AppearanceStyle = Record<(typeof APPEARANCE_STYLE_PROPERTIES)[number], string>;
 
-export const THEME_TOKENS: Record<ThemeColor, ThemeToken> = {
+const THEME_TOKENS: Record<ThemeColor, ThemeToken> = {
   indigo: {
     light: {
       accent: '#4f46e5',
@@ -195,7 +196,7 @@ export const THEME_TOKENS: Record<ThemeColor, ThemeToken> = {
   }
 };
 
-const APPEARANCE_STYLES: Record<AppearanceMode, AppearanceStyle> = {
+const APPEARANCE_STYLES: Record<ColorScheme, AppearanceStyle> = {
   light: {
     '--color-scheme': 'light',
     '--body-bg': '#edf1f5',
@@ -382,7 +383,7 @@ export function isAppearanceMode(value: unknown): value is AppearanceMode {
   return typeof value === 'string' && APPEARANCE_MODES.includes(value as AppearanceMode);
 }
 
-export function getThemeStyle(theme: ThemeColor, appearance: AppearanceMode = 'light'): ThemeStyle {
+export function getThemeStyle(theme: ThemeColor, appearance: ColorScheme = 'light'): ThemeStyle {
   const token = THEME_TOKENS[theme][appearance];
   const gradientStart = token.gradientStart ?? token.accent;
   const gradientEnd = token.gradientEnd ?? token.accentStrong;
@@ -402,13 +403,7 @@ export function getThemeStyle(theme: ThemeColor, appearance: AppearanceMode = 'l
   };
 }
 
-export function applyThemeVariables(
-  style: CSSStyleDeclaration,
-  theme: ThemeColor,
-  appearance: AppearanceMode = 'light'
-): void {
-  const themeStyle = getThemeStyle(theme, appearance);
-
+export function applyThemeVariables(style: CSSStyleDeclaration, themeStyle: ThemeStyle): void {
   for (const property of THEME_STYLE_PROPERTIES) {
     style.setProperty(property, themeStyle[property]);
   }

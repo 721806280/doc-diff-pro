@@ -3,6 +3,7 @@ import { useI18n } from '@/i18n';
 import type { DiffChangeKind, DiffSummary, IgnoredDiffItem } from '@/types/diff';
 import { IgnoredDiffModal, LayoutNoiseModal } from '@/components/ReviewModals';
 import type { DocumentPair } from '@/types/document';
+import { getReviewNavigationModifier } from '@/utils/diffReview';
 import { documentCoverage } from '@/utils/documentCoverage';
 
 type DiffNavigatorProps = {
@@ -51,6 +52,7 @@ export default memo(function DiffNavigator({
   const ignoredCount = ignoredDiffs.length;
   const totalCount = diffKindFilter ? summary[diffKindFilter] : summary.total;
   const progressPercent = activeDiffCount > 0 ? Math.round((activeDiffIndex / activeDiffCount) * 100) : 0;
+  const navigationModifier = getReviewNavigationModifier();
   const similarity = new Intl.NumberFormat(locale, {
     style: 'percent',
     minimumFractionDigits: 0,
@@ -185,7 +187,7 @@ export default memo(function DiffNavigator({
             <div className="nav-triggers">
               <button
                 className="btn-action-nav btn-action-nav--previous"
-                title={i18n.diffNavigator.shortcutTitle(i18n.diffNavigator.previous, 'Alt+↑')}
+                title={i18n.diffNavigator.shortcutTitle(i18n.diffNavigator.previous, `${navigationModifier} + ↑`)}
                 aria-keyshortcuts="Alt+ArrowUp"
                 onClick={onPrevious}
                 disabled={!canPrevious}
@@ -199,7 +201,7 @@ export default memo(function DiffNavigator({
               </button>
               <button
                 className="btn-action-nav btn-action-nav--next"
-                title={i18n.diffNavigator.shortcutTitle(i18n.diffNavigator.next, 'Alt+↓')}
+                title={i18n.diffNavigator.shortcutTitle(i18n.diffNavigator.next, `${navigationModifier} + ↓`)}
                 aria-keyshortcuts="Alt+ArrowDown"
                 onClick={onNext}
                 disabled={!canNext}

@@ -67,6 +67,36 @@ describe('React app workflow', () => {
     expect(window.DocDiffPro).toBeUndefined();
   });
 
+  it('follows system appearance by default and stops listening in manual modes', () => {
+    const media = Object.assign(new EventTarget(), { matches: true });
+    const matchMedia = vi.fn(() => media);
+    const removeListener = vi.spyOn(media, 'removeEventListener');
+    vi.stubGlobal('matchMedia', matchMedia);
+    renderApp();
+
+    const button = host.querySelector<HTMLButtonElement>('.appearance-trigger')!;
+    const app = host.querySelector<HTMLElement>('.app-container')!;
+    const rootStyle = document.documentElement.style;
+    expect(matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
+    expect(rootStyle.getPropertyValue('--color-scheme')).toBe('dark');
+
+    media.matches = false;
+    act(() => {
+      media.dispatchEvent(new Event('change'));
+    });
+    expect(app.style.getPropertyValue('--color-scheme')).toBe('light');
+    expect(rootStyle.getPropertyValue('--color-scheme')).toBe('light');
+
+    removeListener.mockClear();
+    act(() => button.click());
+    expect(removeListener).toHaveBeenCalledWith('change', expect.any(Function));
+    media.matches = true;
+    act(() => {
+      media.dispatchEvent(new Event('change'));
+    });
+    expect(rootStyle.getPropertyValue('--color-scheme')).toBe('light');
+  });
+
   it('rebuilds document errors when the interface locale changes', async () => {
     renderApp();
     await selectFile(0, new File(['text'], 'notes.txt'));
