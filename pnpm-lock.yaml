@@ -21,8 +21,8 @@ importers:
         specifier: ^3.5.0
         version: 3.5.0
       mammoth:
-        specifier: npm:@xm721806280/mammoth@1.13.0-rc2
-        version: '@xm721806280/mammoth@1.13.0-rc2'
+        specifier: npm:@xm721806280/mammoth@1.13.1-rc1
+        version: '@xm721806280/mammoth@1.13.1-rc1'
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -596,8 +596,8 @@ packages:
   '@vitest/utils@4.1.12':
     resolution: {integrity: sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA==}
 
-  '@xm721806280/mammoth@1.13.0-rc2':
-    resolution: {integrity: sha512-TWbQEXdwwB2jANKkSCDjvt6CzauLl+ToYrjmkXong+m7idQDHwHxlvHQdGI1z3rTL4f8uPg4dGZK/WTYiziSdg==}
+  '@xm721806280/mammoth@1.13.1-rc1':
+    resolution: {integrity: sha512-KvzpBJVZTv/QdzcyfSIqwaXXftNZQPl4kUTuYOyIKB0eIyzKLHPHRz6qKV9eKyUz/N82uUWUO9S5cTcR7xB5Tw==}
     engines: {node: '>=12.0.0'}
     hasBin: true
 
@@ -2469,7 +2469,7 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.0
 
-  '@xm721806280/mammoth@1.13.0-rc2':
+  '@xm721806280/mammoth@1.13.1-rc1':
     dependencies:
       '@xmldom/xmldom': 0.8.15
       argparse: 3.0.4
