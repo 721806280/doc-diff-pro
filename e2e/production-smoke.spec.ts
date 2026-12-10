@@ -47,7 +47,9 @@ test('loads same-origin runtime configuration before the entry module under the 
     /script-src 'self';/
   );
   await page.waitForFunction(() => window.DocDiffPro?.ready);
-  await expect(page.locator('input[type="file"], .app-header')).toHaveCount(0);
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(page.getByRole('banner')).toHaveCount(0);
+  expect(await page.evaluate(async () => (await navigator.serviceWorker?.getRegistrations())?.length ?? 0)).toBe(0);
   await expect(page.getByText('等待接入系统提供基准文档', { exact: true })).toBeVisible();
   const loaded = await page.evaluate(
     async ({ baseline, revision }) => {

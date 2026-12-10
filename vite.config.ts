@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { pwaBuild } from './scripts/pwa/build.ts';
 
 /**
  * The comparison panes render HTML that came out of a user-supplied .docx, so
@@ -46,7 +47,7 @@ function contentSecurityPolicy(): Plugin {
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH?.trim() || '/doc-diff-pro/',
-  plugins: [react(), contentSecurityPolicy()],
+  plugins: [react(), contentSecurityPolicy(), pwaBuild(process.env.VITE_PWA_MODE)],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))

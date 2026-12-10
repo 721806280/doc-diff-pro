@@ -16,6 +16,10 @@ import './styles/similar-diff.css';
 import './styles/react.css';
 import App from './App';
 import AppErrorBoundary from './components/AppErrorBoundary';
+import { deploymentConfig } from './config/deploymentConfig';
+import { startPwa } from './services/pwa';
+
+if (import.meta.env.PROD && deploymentConfig.documentInput === 'local') startPwa();
 
 createRoot(document.getElementById('app')!).render(
   <StrictMode>

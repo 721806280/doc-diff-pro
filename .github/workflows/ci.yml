@@ -27,6 +27,8 @@ jobs:
     name: Format, lint, typecheck, test, build
     if: github.event_name != 'workflow_dispatch' || inputs.e2e_scope != 'webkit-diagnostics'
     runs-on: ubuntu-latest
+    env:
+      VITE_PWA_MODE: ${{ vars.DOC_DIFF_PWA_MODE || 'enabled' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -66,6 +68,15 @@ jobs:
           const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
           writeFileSync('dist/build-info.json', JSON.stringify({ version, revision: process.env.GITHUB_SHA }, null, 2) + '\n');
           NODE
+
+      - name: Install Chrome for the PWA smoke tests
+        if: env.VITE_PWA_MODE == 'enabled'
+        run: pnpm exec playwright install --with-deps chrome
+
+      - name: Smoke test the Pages artifact
+        if: env.VITE_PWA_MODE == 'enabled'
+        timeout-minutes: 5
+        run: pnpm test:e2e:pwa
 
       - name: Upload verified site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

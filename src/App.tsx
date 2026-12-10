@@ -6,6 +6,7 @@ import DiffMap from '@/components/DiffMap';
 import DiffNavigator from '@/components/DiffNavigator';
 import DocumentPane from '@/components/DocumentPane';
 import ImagePreviewModal from '@/components/ImagePreviewModal';
+import LocalProcessingStrip from '@/components/LocalProcessingStrip';
 import MobilePaneSwitch from '@/components/MobilePaneSwitch';
 import { ConfirmModal, SimilarDiffModal } from '@/components/ReviewModals';
 import TableHintTip from '@/components/TableHintTip';
@@ -589,24 +590,12 @@ export default function App() {
         />
       )}
 
-      {!hasDocuments && deploymentConfig.showSampleDocuments && (
-        <div className="local-processing-strip">
-          <span className="local-processing-strip__status">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 3l7 3v5c0 4.6-2.8 8.1-7 10-4.2-1.9-7-5.4-7-10V6z" />
-              <path d="M9 12l2 2 4-4" />
-            </svg>
-            {i18n.app.localProcessingNotice}
-          </span>
-          <button type="button" disabled={loadingSample} onClick={() => void loadSamples()}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-              <path d="M14 3v5h5" />
-              <path d="M9 13h6M9 17h4" />
-            </svg>
-            {loadingSample ? i18n.app.loadingSample : i18n.app.loadSample}
-          </button>
-        </div>
+      {!hasDocuments && (
+        <LocalProcessingStrip
+          showSamples={deploymentConfig.showSampleDocuments}
+          loadingSample={loadingSample}
+          onLoadSamples={() => void loadSamples()}
+        />
       )}
       {cancelled && ready && (
         <div className="app-task-banner" role="status">

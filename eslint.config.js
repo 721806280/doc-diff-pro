@@ -23,6 +23,10 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked
   },
   {
+    files: ['scripts/pwa/*sw.js'],
+    languageOptions: { globals: globals.serviceworker }
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: {
       globals: globals.browser

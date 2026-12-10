@@ -6,7 +6,8 @@ const webkitTimeout = process.platform === 'linux' ? 60_000 : 30_000;
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: '**/production-smoke.spec.ts',
+  testIgnore: ['**/production-smoke.spec.ts', '**/pwa.spec.ts'],
+  outputDir: 'test-results/development',
   timeout: 30_000,
   globalTimeout: process.env.CI ? 15 * 60_000 : undefined,
   expect: { timeout: 10_000 },
@@ -14,7 +15,7 @@ export default defineConfig({
   // `list` keeps the console readable; `html` leaves behind playwright-report/
   // so a failing CI run has something to upload and inspect. Traces are already
   // retained on failure and get embedded in that report.
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report/development' }]],
   use: {
     baseURL: 'http://127.0.0.1:5173/doc-diff-pro/',
     trace: 'retain-on-failure'

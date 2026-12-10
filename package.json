@@ -14,6 +14,7 @@
     "format:check": "prettier --check .",
     "test:e2e": "playwright test",
     "test:e2e:production": "playwright test --config=playwright.production.config.ts",
+    "test:e2e:pwa": "playwright test --config=playwright.pwa.config.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit"

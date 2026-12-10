@@ -1,88 +1,105 @@
-<div align="center">
-   <p align="center">
-      <a href="https://721806280.github.io/doc-diff-pro/">
-         <img src="favicon.svg" alt="DocDiff Pro logo" width="96" height="96">
-      </a>
-   </p>
-   <p align="center">
-      <img src="https://img.shields.io/badge/React-19-61dafb?logo=react&amp;logoColor=white" alt="React">
-      <img src="https://img.shields.io/badge/Vite-8.0-646CFF?logo=vite&amp;logoColor=white" alt="Vite">
-      <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript">
-      <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License">
-   </p>
-   <div align="center">
-      <a href="https://721806280.github.io/doc-diff-pro/">
-         <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&amp;weight=600&amp;size=28&amp;pause=1000&amp;repeat=false&amp;random=false&amp;center=true&amp;vCenter=true&amp;width=620&amp;height=56&amp;lines=DocDiff+Pro+-+Browser+DOCX+Compare" alt="DocDiff Pro - Browser DOCX Compare">
-      </a>
-   </div>
-   <p align="center">
-      <a href="https://721806280.github.io/doc-diff-pro/">Live Demo</a>
-      ·
-      <a href="./README.zh-CN.md">中文说明</a>
-      ·
-      <a href="./LICENSE">MIT License</a>
-   </p>
-</div>
+<p align="center">
+  <a href="https://721806280.github.io/doc-diff-pro/">
+    <img src="./favicon.svg" alt="DocDiff Pro logo" width="88" height="88">
+  </a>
+</p>
 
-## 🌐 Overview
+<h1 align="center">DocDiff Pro</h1>
 
-`DocDiff Pro` is a browser-first `.docx` comparison tool for document review, proofreading, and version checks. Upload a baseline document and a revised document to see added, deleted, and modified content side by side.
+<p align="center">Compare the text, images, and equations in two .docx files locally in your browser.</p>
 
-Document parsing, text normalization, diffing, and highlighting run in the browser. The app does not require a backend comparison service and does not proactively upload your documents to a server.
+<p align="center">
+  <a href="https://721806280.github.io/doc-diff-pro/"><strong>Live Demo</strong></a>
+  ·
+  <a href="./README.zh-CN.md">中文说明</a>
+  ·
+  <a href="./LICENSE">MIT License</a>
+</p>
 
-## ✨ Features
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19-61dafb?logo=react&amp;logoColor=white" alt="React 19">
+  <img src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&amp;logoColor=white" alt="Vite 8">
+  <img src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript 6">
+</p>
 
-- 📥 Side-by-side baseline (A) and revised (B) inputs with drag-and-drop, replacement, document swapping, and bundled samples.
-- ⏳ Processing stages with import/comparison cancellation; retry a canceled comparison using the loaded documents.
-- 🔍 Semantic, word, and character review levels that adjust diff cleanup and grouping behavior.
-- 📊 Similarity plus inserted, deleted, and modified counts, with difference navigation and a difference map.
-- 🙈 Temporary difference ignore actions, an ignored-difference list, restore controls, and batch handling for similar differences.
-- 🧹 Whitespace handling, full-/half-width normalization, and layout filtering for headers, footers, page numbers, and repeated layout text.
-- 📋 Table structure hints for inserted or missing rows, adjacent row splits, and mismatched cell counts.
-- 🔗 Synchronized scrolling and a narrow-screen switch between the baseline and revised panes.
-- 🖼️ Embedded image comparison with adaptive single/paired previews, linked or independent zoom, rotation, flips, reset, and visual similarity details.
-- 🧮 Native Word equations are rendered as MathML and compared; document conversion preserves supported paragraph and table alignment.
-- 🔗 Link destinations, superscripts, subscripts, and explicit inline breaks participate in comparison.
-- 🎨 English and Chinese UI, theme presets, and light, dark, or automatic appearance. Appearance follows the system by default, and preferences are saved locally.
-- 🔌 Runtime deployment configuration and browser `File` input for embedding in third-party systems.
+<p align="center">
+  <a href="#quick-start">Quick start</a>
+  ·
+  <a href="#install-and-work-offline">Install and work offline</a>
+  ·
+  <a href="#deployment">Deployment</a>
+  ·
+  <a href="#third-party-integration">Third-party integration</a>
+  ·
+  <a href="#development-and-testing">Development and testing</a>
+</p>
 
-## ⚡ Quick Start
+## Quick Start
 
-1. Open the [live demo](https://721806280.github.io/doc-diff-pro/) or run the app locally.
-2. Upload or drop a baseline and revised document, or select the bundled sample. Comparison starts automatically when both documents are ready.
-3. Adjust the review level and normalization rules as needed. Character mode, whitespace ignore, width normalization, the difference map, and synchronized scrolling are enabled by default; layout filtering is off.
-4. Review changes through the result bar, difference map, or previous/next buttons. Use `Option+↑` and `Option+↓` on macOS or `Alt+↑` and `Alt+↓` on Windows and Linux.
-5. After enabling `Difference ignore`, click a difference to ignore or restore it, or press `I` to toggle the current difference. Ignore state belongs to the current comparison and is cleared when the comparison is recalculated.
+1. Open the [live demo](https://721806280.github.io/doc-diff-pro/) or [run the app locally](#development-and-testing).
+2. Choose or drop the baseline document into A and the revised document into B. Select **Load sample** to try the built-in documents. Comparison starts when both files are ready.
+3. Use the result bar, difference map, or previous and next buttons to review changes. On narrow screens, switch between A and B with the pane selector.
+4. Open **Compare settings** to adjust the review level and rules. With **Difference ignore** enabled, you can ignore, restore, or batch-review similar changes in the current comparison.
 
-The bundled samples are two versions of a software-services procurement contract. Figures sit beside the clauses they explain: an unchanged service workflow, a payment plan revised from RMB 1 million to RMB 1.2 million, a removed acceptance rule, and a newly added data-incident response obligation. The diagrams include labels, units, and clause references, with high-resolution images for enlarged previews. Rebuild them from the contract data with `python3 scripts/build_sample_images.py` after installing the project dependencies and Chrome.
+| Action                               | Shortcut                                                      |
+| ------------------------------------ | ------------------------------------------------------------- |
+| Go to the next or previous change    | `Option+↑` / `Option+↓` on macOS, `Alt+↑` / `Alt+↓` elsewhere |
+| Ignore or restore the current change | `I` when difference ignore is enabled                         |
 
-## 🔍 Review Levels and Difference Counting
+DocDiff Pro accepts `.docx` files up to 25 MB each by default. Files are parsed, normalized, and compared on your device.
 
-All three levels compare character sequences through `diff-match-patch`. They do not use an NLP semantic model or strict natural-language tokenization:
+## Install and Work Offline
+
+| Platform               | Install                                                                                                         | Uninstall                                                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop Chrome or Edge | Choose **Install app** beside **Load sample** when the browser offers it, or use the browser’s install menu.    | In Chrome, open the installed app’s menu and choose **Uninstall DocDiff Pro**. In Edge, open `edge://apps` and uninstall DocDiff Pro. |
+| Android                | Use Chrome’s install option when available.                                                                     | Long-press the app icon and choose **Uninstall**, or use the system’s app settings.                                                   |
+| iPhone or iPad         | In Safari, open **Share** and choose **Add to Home Screen**. Turn on **Open as Web App** if the option appears. | Long-press the app icon and use the system’s **Delete App** action.                                                                   |
+
+### Prepare for offline use
+
+Open DocDiff Pro from its installed icon while online. When offline files are ready, close and reopen the app. You can then compare local `.docx` files, view image differences, and load the bundled samples offline.
+
+When an update is ready, finish the current review, close the app and its browser tabs, then reopen it.
+
+### Clear app data
+
+Choose **Also delete data from Chrome** when offered during uninstall, or clear the site’s data in your browser settings, to remove offline files and saved preferences. The app prepares offline files again the next time you visit while online.
+
+## Review and Compare
+
+- Import, replace, and swap documents. Cancel an import or comparison, or retry a canceled comparison with the files already loaded.
+- Review additions, deletions, and modifications with synchronized scrolling and a difference map. Table hints flag inserted or missing rows, adjacent row splits, and cell-count mismatches. Recalculating the comparison clears its ignored differences.
+- Compare embedded images with single or paired previews, linked or independent zoom, rotation, flips, reset, and a difference overlay. Native Word equations are rendered as MathML. Link destinations, superscripts, subscripts, and explicit inline breaks also participate in comparison.
+- Choose English or Chinese, an accent color, and light, dark, or automatic appearance. Automatic appearance follows the system.
+
+### Review levels and difference counts
+
+Character mode, whitespace ignore, width normalization, the difference map, and synchronized scrolling are enabled by default. Enable layout filtering in Compare settings as needed. All three levels compare character sequences with `diff-match-patch` and adjust how changes are cleaned up and grouped.
 
 - **Semantic** applies semantic cleanup to reduce fragmented changes and is intended for quick review.
-- **Word** groups nearby changes more aggressively for content checks; it is not a strict word-token mode.
+- **Word** groups nearby changes into larger units for content checks.
 - **Character** preserves finer changes for detailed proofreading.
 
-The number of highlighted fragments may differ from the difference count in the result bar. After text diffing, changes are organized into structural review units:
+The result bar counts structural groups. A group can contain several highlighted fragments.
 
 - Adjacent paragraphs, list items, headings, and other body blocks are generally counted separately.
-- Table rows are the main table review boundary; changes across multiple cells in the same row are generally counted as one difference.
-- A group containing both deletion and insertion is `Modified`; a group present on only one side is `Deleted` or `Inserted`.
+- Table rows are the main table review boundary. Changes across multiple cells in the same row generally count as one difference.
+- A group containing both deletion and insertion is `Modified`. A group present on one side is `Deleted` or `Inserted`.
 
-Similarity is computed from the edit distance of the currently normalized text:
+Similarity uses the edit distance of the normalized text.
 
 ```text
 1 - edit distance / max(baseline text length, revised text length)
 ```
 
-Similarity measures text characters. A link target, script, equation, or image can change while text similarity stays at 100%; those changes still appear in the difference count and review previews.
+Similarity measures text characters. A link target, superscript, subscript, equation, or image can change while text similarity stays at 100%. Those changes still appear in the difference count and review previews.
 
-## 🧹 Text Normalization
+### Text normalization
 
-### ↔️ Ignore Whitespace
+#### Ignore whitespace
 
-Reduces whitespace noise introduced by layout, conversion, or structural changes. Current handling includes:
+Reduces whitespace noise introduced by layout, conversion, or structural changes.
 
 - Extra line breaks or whitespace from merged paragraphs or list items.
 - Layout spacing after clause or list numbering, such as `1.3.1. Access`.
@@ -91,46 +108,72 @@ Reduces whitespace noise introduced by layout, conversion, or structural changes
 - Local whitespace inside emails, domains, and URLs, such as `review. team@example. com`.
 - Field-punctuation whitespace in CJK context, such as `邮箱： name@example.com`.
 
-Ordinary spaces between English words are not ignored by default, such as in `Example Corp`, so real differences in English prose are not hidden.
+Ordinary spaces between English words, such as in `Example Corp`, remain significant by default.
 
-### 📏 Normalize Full-/Half-Width
+#### Normalize full- and half-width characters
 
 Treats full-width ASCII and half-width ASCII as equivalent, including letters, digits, and common symbols.
 
-### 🧾 Layout Filtering
+#### Layout filtering
 
-DocDiff Pro separates layout text from body content before diffing:
+DocDiff Pro separates layout text from body content before diffing.
 
 - Native DOCX headers and footers are read during parsing, used as layout hints, listed in layout details, and removed from the displayed document body.
 - With `Layout filter` enabled, converted body content matching header or footer hints is also excluded from comparison input.
 - Page text such as `Page 1 of 5`, `P. iv of x`, `第1页/共5页`, `1/5`, or `页码：1` can be recognized.
-- Repeated standalone notices such as `Confidential` or `内部资料 请勿外传` can be filtered. Other repeated text needs a native header/footer hint or page marker; a confidentiality keyword or contact field alone does not remove a body clause.
+- Repeated standalone notices such as `Confidential` or `内部资料 请勿外传` can be filtered. Other repeated text requires a native header or footer hint or a page marker.
 - To protect body content, contact fragments such as phone numbers, email addresses, and contact names are only matched against page-marked candidates.
 - Click the `Layout` count in the result bar to review details.
 
-## 🔒 Privacy
+## Files and Privacy
 
-- Documents are read through the browser File API, then parsed and compared locally; the hosted demo is a static GitHub Pages site.
-- The app writes only UI language, theme, and comparison settings to `localStorage`. Uploaded documents, difference content, and ignore state are not persisted.
-- The browser asks for confirmation before closing or refreshing a page with an active document session.
-- How a third-party integration obtains, transfers, or stores supplied files is outside the app's control.
+- Documents are read with the browser File API and processed locally. The hosted demo is served by GitHub Pages.
+- Imported documents, results, and ignored differences live in the current session. The browser saves language, appearance, and comparison settings in `localStorage`. The PWA cache contains the app and its bundled samples.
+- When documents are loaded or parsing, the app asks the browser to show a confirmation before a page refresh or close.
+- Third-party integrations manage how they obtain, transfer, or store the files they supply.
 
-## 📌 Supported Inputs and Limits
+### Supported inputs and limits
 
-- Only `.docx` files are supported. `.doc`, `.pdf`, scanned documents, and OCR workflows are not supported.
-- Each file is limited to 25 MB by default, configurable at runtime. This is an upload validation limit, not a guarantee that every complex document will complete in the same amount of time.
-- Embedded images are compared using content fingerprints and visual features. Visual similarity is an estimate, not the percentage of edited area; image text is not OCR-processed.
+- The input format is `.docx`. Text review uses the text stored in the document. Embedded scan images are compared as images.
+- The runtime option `maxDocxSizeMb` controls the per-file limit. Processing time depends on the document’s complexity.
+- Embedded images are compared using content fingerprints and visual features. Visual similarity estimates how closely the images match. Text embedded in an image participates as pixels.
 - Unique unchanged images are checked for moves relative to aligned body text as well as image order. Repeated identical copies and positions inside extensively rewritten text can remain ambiguous.
-- Image decoding and preview share limits of 40 million pixels and 32 MiB per image, and 160 million pixels per document, counted by distinct image content. Oversized or unverifiable images retain byte comparison but have no loadable preview source; the pane explains the limitation. SVG budgets also include embedded raster and filter images. SVGs with relative dimensions, root styles, stylesheets, animations, or HTML subtrees retain byte comparison without a preview because their viewport or resources cannot be verified.
-- DOCX-to-HTML fidelity depends on mammoth. The app preserves convertible paragraphs, lists, tables, and images where possible, but complex Word layouts may not match Microsoft Word.
-- Native Word equations are compared after conversion to MathML. Legacy embedded equation objects, charts, and unsupported drawings may still be unavailable; conversion notices identify these limitations.
-- A modern browser with File API, Web Worker, and ES module support is required. Internet Explorer is not supported.
-- A worker timeout or insufficient browser resources can cause comparison to fail; the UI keeps the error and provides a retry action.
+- Image decoding and preview share limits of 40 million pixels and 32 MiB per image, and 160 million pixels per document, counted by distinct image content. When an image exceeds the limits or its dimensions cannot be verified, the app compares its bytes and shows a limitation notice in the pane. SVG budgets also include embedded raster and filter images. SVGs with relative dimensions, root styles, stylesheets, animations, or HTML subtrees retain byte comparison without a preview because their viewport or resources cannot be verified.
+- DOCX-to-HTML fidelity depends on mammoth. The app preserves convertible paragraphs, lists, tables, and images, including supported paragraph and table alignment.
+- Native Word equations are compared after conversion to MathML. Conversion notices identify legacy embedded equations, charts, and unsupported drawings.
+- Use a modern browser with File API, Web Worker, and ES module support.
+- The app shows an error and retry action on Worker timeouts or insufficient browser resources.
 - Cancellation terminates the text worker, stops subsequent image batches, and discards stale results. A synchronous conversion segment already in progress finishes before the next cancellation checkpoint. Canceling a settings refresh keeps the previous result.
 
-## 🔌 Third-Party Integration
+## Deployment
 
-Deployments can inject runtime configuration before the application entry module runs. The production CSP allows same-origin scripts. Place the configuration in `runtime-config.js` beside the deployed `index.html`, and add this synchronous script before the application entry module. Deployment configuration remains separate from comparison settings saved in the browser.
+Publish `dist` to a static host. The default deployment path is `/doc-diff-pro/`. Set `VITE_BASE_PATH=/` for the root or use a path such as `/document-tools/` with leading and trailing slashes.
+
+### Standard build
+
+Use the standard build for a regular static site or a host that injects runtime configuration into the generated HTML.
+
+```bash
+VITE_BASE_PATH=/document-tools/ pnpm build
+```
+
+### Standalone PWA build
+
+Publish the PWA build over HTTPS. For local preview, use localhost. Publish the complete `dist` together so the Service Worker can verify the entry page and assets against the same build. The GitHub Pages workflow enables PWA by default and checks the release artifact before deploying it.
+
+```bash
+VITE_BASE_PATH=/document-tools/ VITE_PWA_MODE=enabled pnpm build
+```
+
+### Retire a deployed PWA
+
+Build with `VITE_PWA_MODE=retire` and deploy to the existing path. After the old app windows close, its `sw.js` unregisters the app’s Worker and removes its scoped caches. On GitHub Pages, set the repository Actions variable `DOC_DIFF_PWA_MODE` to `retire` and publish the new build through CI.
+
+## Third-Party Integration
+
+### Runtime configuration
+
+Place the same-origin `runtime-config.js` beside the deployed `index.html` from a standard build. Add the synchronous script before the application entry module. These options belong to the deployment. User settings are saved in the browser.
 
 ```html
 <script src="./runtime-config.js"></script>
@@ -148,16 +191,18 @@ window.__DOC_DIFF_CONFIG__ = {
 };
 ```
 
-| Option                | Default | Description                                                                                                                                                                 |
-| --------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `documentInput`       | `local` | `local` shows browser file inputs; `external` disables local upload and enables the `window.DocDiffPro` API; `both` keeps local upload enabled while also exposing the API. |
-| `showHeader`          | `true`  | Controls the top toolbar.                                                                                                                                                   |
-| `showSampleDocuments` | `true`  | Controls the bundled sample action.                                                                                                                                         |
-| `showGithubLink`      | `true`  | Controls the author repository link in the toolbar.                                                                                                                         |
-| `locale`              | `auto`  | Accepts `auto`, `zh-CN`, or `en`. `auto` prefers a saved locale before browser detection.                                                                                   |
-| `maxDocxSizeMb`       | `25`    | Per-file size limit; it must be a finite number greater than zero.                                                                                                          |
+| Option                | Default | Description                                                                                                       |
+| --------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| `documentInput`       | `local` | `local` uses browser file inputs. `external` uses the `window.DocDiffPro` API. `both` exposes both input methods. |
+| `showHeader`          | `true`  | Controls the top toolbar.                                                                                         |
+| `showSampleDocuments` | `true`  | Controls the bundled sample action.                                                                               |
+| `showGithubLink`      | `true`  | Controls the author repository link in the toolbar.                                                               |
+| `locale`              | `auto`  | Accepts `auto`, `zh-CN`, or `en`. `auto` prefers a saved locale before browser detection.                         |
+| `maxDocxSizeMb`       | `25`    | Per-file size limit as a finite number greater than zero.                                                         |
 
-`documentInput: 'external'` does not accept URLs. The integrating system must handle authentication, source validation, and file retrieval, then pass browser `File` objects to the mounted app. The API exposes a `ready` flag plus a `doc-diff-pro:ready` window event so integrators no longer need to poll, lifecycle/comparison subscriptions via `on()`, and `getState()`:
+### Load documents through the API
+
+The host authenticates, validates, and retrieves each file, then passes browser `File` objects to the app. Use the `doc-diff-pro:ready` window event or the `ready` flag to detect readiness. Subscribe to events with `on()` and read state with `getState()`.
 
 ```js
 // Register before mount, then subscribe before loading the documents.
@@ -170,83 +215,74 @@ window.addEventListener('doc-diff-pro:ready', () => {
     console.warn(meta?.bizId, side, phase, message);
   });
   api.loadDocuments({ baseline: baselineFile, revised: revisedFile, meta: { bizId: 'contract-42' } }).catch((error) => {
-    // Import failures also emit error; cancellations/supersessions reject with AbortError.
+    // Import failures also emit error. Canceling or replacing a request rejects with AbortError.
     if (error.name === 'AbortError') return;
     console.warn(error.message);
   });
 });
 ```
 
-`baseline` and `revised` may be supplied independently — passing one side updates only that pane without blocking on the other. An optional `meta` (`{ bizId?, source? }`) travels with the call and is echoed back on `result` / `error` / `cleared` events for correlation. The API is installed in `external` and `both` modes and works on the same page or in a same-origin iframe. Cross-origin iframes require an integration-owned `postMessage` adapter with explicit origin validation; the app does not expose an unrestricted message listener.
+`baseline` and `revised` can be supplied independently. Passing one side updates that pane. An optional `meta` (`{ bizId?, source? }`) travels with the call and is echoed back on `result` / `error` / `cleared` events for correlation. The API is installed in `external` and `both` modes and works on the same page or in a same-origin iframe. For cross-origin iframes, implement a `postMessage` adapter in the host with explicit origin validation.
 
-`loadDocuments()` resolves to `{ sequence }` after successful import; comparison completion is reported by `result`. Validation or parse failure rejects the promise and emits `error` with the request's `meta`, `phase: 'import'`, and `side: 'A' | 'B'` when a pane is known. Canceled or superseded imports reject with `AbortError` without an error event. `getState()` returns `{ ready, comparing, hasDocuments, hasResult, error }` and includes pane import errors. A `result` callback sees committed results with `comparing: false` and `hasResult: true`, including empty-body documents.
+`loadDocuments()` resolves to `{ sequence }` after successful import. The `result` event reports comparison completion. Validation or parse failure rejects the promise and emits `error` with the request's `meta`, `phase: 'import'`, and `side: 'A' | 'B'` when a pane is known. Canceled or superseded imports reject with `AbortError` without an error event. `getState()` returns `{ ready, comparing, hasDocuments, hasResult, error }` and includes pane import errors. A `result` callback sees committed results with `comparing: false` and `hasResult: true`, including empty-body documents.
 
-The GitHub entry always points to the author's repository and cannot be replaced at runtime; only its visibility is configurable. Setting `showHeader: false` hides the entire toolbar, including comparison settings and UI preference controls.
+Use `showGithubLink` to control the visibility of the author repository link. Setting `showHeader: false` hides the entire toolbar, including comparison settings and UI preference controls.
 
-The default build path is `/doc-diff-pro/`. Set `VITE_BASE_PATH` with leading and trailing slashes when building for another subpath:
+## Development and Testing
 
-```bash
-VITE_BASE_PATH=/document-tools/ pnpm build
-```
-
-## 🛠️ Local Development
-
-Use the latest Node.js and pnpm. CI also uses `latest` for both tools.
+Use the latest Node.js and pnpm, matching the versions selected by CI.
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-Common checks:
+Use `pnpm build` followed by `pnpm preview` to preview a standard build. To preview installation and offline use, build with `VITE_PWA_MODE=enabled pnpm build` before starting preview.
 
-```bash
-pnpm format:check
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm test:e2e
-pnpm build
-pnpm test:e2e:production
-```
+### Regression commands
 
-Install the browser test engines with `pnpm exec playwright install chrome firefox webkit` (add `--with-deps` on Linux). E2E runs cover Chrome, Firefox, WebKit and mobile layouts in Chrome/WebKit; use `--project=desktop` for a quick Chrome run. The [regression fixtures](./e2e/fixtures/README.md) document their source and expected changes. They are generated OOXML packages; real editor exports and physical phones still require separate validation.
+Browser tests require Chrome, Firefox, or WebKit depending on the selected suite. Install the engines with `pnpm exec playwright install chrome firefox webkit`. Add `--with-deps` on Linux.
 
-After `pnpm build`, `pnpm test:e2e:production` serves `dist` on port 4173 and checks imports, the bundled Worker, sample paths, and image overlays under the production CSP in Chrome and WebKit. It uses a separate configuration and report folder; the development suite still exercises source modules on port 5173. CI requires both suites before deployment.
+| Command                                                            | Coverage                                                                                                                                                |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check`, `pnpm lint`, `pnpm typecheck`                 | Formatting, lint, and TypeScript. Run `pnpm format` to apply Prettier.                                                                                  |
+| `pnpm test` or `pnpm test:coverage`                                | Unit tests. CI enforces coverage thresholds.                                                                                                            |
+| `pnpm test:e2e`                                                    | Development regression on Chrome, Firefox, WebKit, and mobile layouts. Add `--project=desktop` for desktop Chrome only.                                 |
+| `pnpm build` followed by `pnpm test:e2e:production`                | Production smoke tests on Chrome and WebKit, including runtime configuration, the bundled Worker, samples, and image overlays under the production CSP. |
+| `VITE_PWA_MODE=enabled pnpm build` followed by `pnpm test:e2e:pwa` | Chrome checks for install eligibility, offline startup and comparison, updates, and recovery after clearing site data.                                  |
 
-`pnpm format` rewrites files with Prettier. CI runs these checks on every pull request, with coverage thresholds for unit tests. Pushes to `main` and manual CI runs on `main` deploy only after both verification and browser tests pass. Pages publishes the build artifact from that same run; `build-info.json` records its version and commit.
+The development suite serves source modules on port 5173. Production smoke tests use port 4173. Browser results are stored in separate directories under `test-results/`.
 
-For a short Linux WebKit investigation, run the CI workflow manually with `e2e_scope=webkit-diagnostics`. This mode checks server shutdown with one small test, then runs the keyboard-focus and scroll-sync regressions on desktop and mobile WebKit. It skips the build and never deploys; pushes and pull requests still run the full suite. Reports and raw traces are uploaded even after a failure or cancellation, and time limits bound both tests and job cleanup.
+### CI and samples
 
-Formatting was applied to the whole repository in a single commit. Run this once so `git blame` skips it:
+Pull requests run verification and browser tests. Pushes to `main` and manual full runs on `main` can deploy after both jobs pass. Pages publishes the checked build artifact. `build-info.json` records its version and commit. CI uploads available browser reports and traces for diagnosis.
 
-```bash
-git config blame.ignoreRevsFile .git-blame-ignore-revs
-```
+For a focused Linux WebKit investigation, run CI with `e2e_scope=webkit-diagnostics`. It checks server shutdown, keyboard focus, and scroll synchronization on desktop and mobile WebKit. This run is for diagnostics and publishes test reports. The full workflow handles builds and deployment.
 
-Preview the completed build locally:
+The sample documents are versions of a software-services procurement contract. They include an unchanged service workflow, a payment plan revised from RMB 1 million to RMB 1.2 million, a removed acceptance rule, and a new data-incident response obligation. The high-resolution charts include labels, units, and clause references. Rebuild them with `python3 scripts/build_sample_images.py` after installing dependencies and Chrome.
 
-```bash
-pnpm preview
-```
+The regression suite uses generated OOXML fixtures with documented expected changes. Testing Word exports and native mobile installation requires the relevant editors and devices. [Regression fixtures](./e2e/fixtures/README.md)
 
-## 🔧 How It Works
+To skip the repository-wide formatting commit in `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
-- 📦 DOCX conversion uses the npm alias `mammoth@npm:@xm721806280/mammoth`; generated HTML is sanitized with DOMPurify. Dependency versions are recorded in `package.json` and `pnpm-lock.yaml`.
-- 🧾 Headers and footers are parsed with the document, converted into layout hints, and excluded from the displayed body.
-- 🧮 Text differences are computed by diff-match-patch in a Web Worker; long-running requests time out.
-- 🧯 Environments without Worker support can fall back to the main thread after a text-size safety check.
-- 🧱 Text mapping, whitespace collapsing, and normalization rules live in `src/utils/documentText.ts`.
-- 🧭 Structural difference grouping lives in `src/utils/diffGroupStructure.ts`.
-- 🧹 Layout noise detection lives in `src/utils/layoutNoise.ts`.
-- 📋 Table structure diagnosis lives in `src/utils/tableStructureHint.ts`.
-- 🙈 Difference ignore behavior and similar-difference scoring live in `src/utils/diffReview.ts`.
-- 🪟 `useComparisonLayout` builds the difference index before paint and only remeasures geometry on resize. `usePaneScrollSync` owns the driving pane and scroll feedback guard; layout and navigation call its methods without sharing mutable scroll state.
-- 🖼️ Image zoom, pan, orientation, and linked-view calculations live in `src/utils/imageViewport.ts` as pure functions. `useImagePreviewViews` owns viewport state and transient zoom feedback; `useImageDifference` owns overlay cancellation and error diagnostics. `ImagePreviewModal` handles DOM input, image loading, and rendering.
-- ⏱️ `useAnimationFrameRef` and `useTimeoutRef` manage cancellable UI work. Clearing a view cancels obsolete work, and navigation explicitly schedules its next measurement.
-- 🛟 `AppErrorBoundary` catches render failures and replaces the blank page with a localized notice and a start-over action. Documents are held in memory only, so they must be loaded again afterwards.
-- 🎨 Theme tokens live in `src/utils/themeColor.ts`, and interface strings live in `src/i18n/`.
+## Implementation Notes
 
-## 📜 License
+- DOCX conversion uses the npm alias `mammoth@npm:@xm721806280/mammoth`. DOMPurify sanitizes the generated HTML. Dependency versions are recorded in `package.json` and `pnpm-lock.yaml`.
+- Headers and footers are parsed with the document, converted into layout hints, and excluded from the displayed body.
+- Text differences are computed by diff-match-patch in a Web Worker with a timeout for long-running requests.
+- Environments without Worker support can fall back to the main thread after a text-size safety check.
+- Text mapping, whitespace collapsing, and normalization rules live in `src/utils/documentText.ts`.
+- Structural difference grouping lives in `src/utils/diffGroupStructure.ts`.
+- Layout noise detection lives in `src/utils/layoutNoise.ts`.
+- Table structure diagnosis lives in `src/utils/tableStructureHint.ts`.
+- Difference ignore behavior and similar-difference scoring live in `src/utils/diffReview.ts`.
+- `useComparisonLayout` builds the difference index before paint and only remeasures geometry on resize. `usePaneScrollSync` owns the driving pane and scroll feedback guard. Its methods let layout and navigation coordinate.
+- Image zoom, pan, orientation, and linked-view calculations live in `src/utils/imageViewport.ts` as pure functions. `useImagePreviewViews` owns viewport state and transient zoom feedback. `useImageDifference` owns overlay cancellation and error diagnostics. `ImagePreviewModal` handles DOM input, image loading, and rendering.
+- `useAnimationFrameRef` and `useTimeoutRef` manage cancellable UI work. Clearing a view cancels obsolete work, and navigation explicitly schedules its next measurement.
+- `AppErrorBoundary` catches render failures and replaces the blank page with a localized notice and a start-over action. Documents are held in memory only, so they must be loaded again afterwards.
+- Theme tokens live in `src/utils/themeColor.ts`, and interface strings live in `src/i18n/`.
+- `scripts/pwa/` builds the manifest, install icons, and versioned offline asset list. `src/services/pwa.ts` coordinates install prompts and the current window’s offline status.
+
+## License
 
 Released under the [MIT License](./LICENSE).

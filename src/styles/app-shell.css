@@ -40,6 +40,7 @@
   min-height: 34px;
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 16px;
@@ -49,6 +50,25 @@
   background: var(--bg-panel);
   color: var(--text-secondary);
   box-shadow: var(--shadow-panel);
+}
+
+.local-processing-strip__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.local-processing-strip__pwa-status,
+.local-processing-strip__install-help {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+.local-processing-strip__install-help {
+  flex-basis: 100%;
+  text-align: center;
 }
 
 .local-processing-strip__status,
@@ -344,6 +364,10 @@
     min-height: 32px;
     gap: 10px;
     justify-content: space-between;
+  }
+
+  .local-processing-strip__pwa-status {
+    flex-basis: 100%;
   }
 
   .workspace-container--result {
