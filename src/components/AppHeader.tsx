@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DEFAULT_USER_SETTINGS, type UserSettings } from '@/config/userSettings';
 import { useI18n } from '@/i18n';
 import { getReviewNavigationModifier } from '@/utils/diffReview';
 import { createFocusTrap } from '@/utils/focusTrap';
 import { handleRadioGroupKeyDown } from '@/utils/radioGroup';
-import { getThemeSwatchStyle, THEME_COLORS, type AppearanceMode } from '@/utils/themeColor';
+import { getThemeSwatchStyle, THEME_COLORS, type AppearanceMode, type ColorScheme } from '@/utils/themeColor';
 
 type AppHeaderProps = {
   canSwapDocuments: boolean;
   canResetDocuments: boolean;
   showGithubLink: boolean;
   settings: UserSettings;
+  systemAppearance: ColorScheme;
   onSettingsChange: (settings: UserSettings) => void;
   onSwapDocuments: () => void;
   onResetDocuments: () => void;
@@ -19,7 +20,10 @@ type AppHeaderProps = {
 };
 
 const GITHUB_REPOSITORY_URL = 'https://github.com/721806280/doc-diff-pro';
-const NEXT_APPEARANCE_MODE: Record<AppearanceMode, AppearanceMode> = { light: 'dark', dark: 'auto', auto: 'light' };
+const NEXT_APPEARANCE_MODE: Record<ColorScheme, Record<AppearanceMode, AppearanceMode>> = {
+  light: { auto: 'dark', dark: 'light', light: 'auto' },
+  dark: { auto: 'light', light: 'dark', dark: 'auto' }
+};
 type SimilarOption = UserSettings['similarDiffLevel'] | 'off';
 const SIMILAR_OPTIONS: SimilarOption[] = ['off', 'strict', 'balanced', 'loose'];
 
@@ -28,6 +32,7 @@ export default function AppHeader({
   canResetDocuments,
   showGithubLink,
   settings,
+  systemAppearance,
   onSettingsChange,
   onSwapDocuments,
   onResetDocuments,
@@ -37,6 +42,7 @@ export default function AppHeader({
   const { locale, messages: i18n, setLocale } = useI18n();
   const [open, setOpen] = useState(false);
   const [brandResetting, setBrandResetting] = useState(false);
+  const appearanceStatusId = useId();
   const controlRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const focusTrap = useMemo(createFocusTrap, []);
@@ -46,10 +52,14 @@ export default function AppHeader({
   const usingDefaults = Object.entries(DEFAULT_USER_SETTINGS).every(
     ([key, value]) => settings[key as keyof UserSettings] === value
   );
-  const nextAppearanceMode = NEXT_APPEARANCE_MODE[settings.appearanceMode];
+  const { appearanceMode } = settings;
+  const followsSystem = appearanceMode === 'auto';
+  const appearance = followsSystem ? systemAppearance : appearanceMode;
+  const nextAppearanceMode = NEXT_APPEARANCE_MODE[systemAppearance][appearanceMode];
   const appearanceLabel = i18n.header.switchAppearanceMode[nextAppearanceMode];
-  const appearanceTitle =
-    settings.appearanceMode === 'auto' ? `${i18n.header.autoAppearanceLabel} · ${appearanceLabel}` : appearanceLabel;
+  const appearanceStatus = followsSystem
+    ? i18n.header.appearanceModeStatus.auto[systemAppearance]
+    : i18n.header.appearanceModeStatus[appearance];
   const navigationModifier = getReviewNavigationModifier();
 
   useEffect(() => {
@@ -489,7 +499,8 @@ export default function AppHeader({
           type="button"
           className="toolbar-icon-button appearance-trigger"
           aria-label={appearanceLabel}
-          title={appearanceTitle}
+          aria-describedby={appearanceStatusId}
+          title={`${appearanceStatus} · ${appearanceLabel}`}
           onClick={() => {
             closeSettings(false);
             updateSetting('appearanceMode', nextAppearanceMode);
@@ -505,22 +516,29 @@ export default function AppHeader({
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            {settings.appearanceMode === 'light' && (
-              <>
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.4 1.4m9.92 9.92 1.4 1.4m0-12.72-1.4 1.4m-9.92 9.92-1.4 1.4" />
-              </>
+            {followsSystem && (
+              <g className="appearance-icon__system">
+                <rect x="2.5" y="3.5" width="19" height="13.5" rx="2" />
+                <path d="M12 17v3.5m-4 0h8" />
+              </g>
             )}
-            {settings.appearanceMode === 'dark' && (
-              <path d="M20.4 13.75A8.6 8.6 0 1 1 10.25 3.6a7.5 7.5 0 0 0 10.15 10.15Z" />
-            )}
-            {settings.appearanceMode === 'auto' && (
-              <>
-                <circle cx="12" cy="12" r="8.5" />
-                <path d="M12 3.5a8.5 8.5 0 0 1 0 17V3.5Z" fill="currentColor" stroke="none" />
-              </>
-            )}
+            <g
+              transform={followsSystem ? 'translate(6.5 4.75) scale(0.46)' : undefined}
+              strokeWidth={followsSystem ? 2.5 : undefined}
+            >
+              {appearance === 'light' ? (
+                <>
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.4 1.4m9.92 9.92 1.4 1.4m0-12.72-1.4 1.4m-9.92 9.92-1.4 1.4" />
+                </>
+              ) : (
+                <path d="M20.4 13.75A8.6 8.6 0 1 1 10.25 3.6a7.5 7.5 0 0 0 10.15 10.15Z" />
+              )}
+            </g>
           </svg>
+          <span id={appearanceStatusId} hidden>
+            {appearanceStatus}
+          </span>
         </button>
 
         <button

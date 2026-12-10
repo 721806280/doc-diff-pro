@@ -145,7 +145,7 @@ describe('AppHeader', () => {
     act(() => host.querySelector<HTMLButtonElement>('.settings-trigger')?.click());
     act(() => host.querySelector<HTMLButtonElement>('.appearance-trigger')?.click());
     expect(host.querySelector('.settings-popover')).toBeNull();
-    expect(events).toContain('appearanceMode:light');
+    expect(events).toContain('appearanceMode:dark');
 
     const github = host.querySelector<HTMLAnchorElement>('.github-link')!;
     github.addEventListener('click', (event) => event.preventDefault());
@@ -234,6 +234,7 @@ function mountHeader(
         canResetDocuments={Boolean(overrides.canResetDocuments)}
         showGithubLink={overrides.showGithubLink ?? true}
         settings={settings}
+        systemAppearance="light"
         onSettingsChange={onSettingsChange}
         onSwapDocuments={() => events.push('swapDocuments')}
         onResetDocuments={() => events.push('resetDocuments')}

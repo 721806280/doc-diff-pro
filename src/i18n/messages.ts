@@ -141,7 +141,14 @@ const en = {
       dark: 'Switch to night mode',
       auto: 'Switch to automatic mode (follow system)'
     },
-    autoAppearanceLabel: 'Automatic mode (follow system)',
+    appearanceModeStatus: {
+      light: 'Light mode',
+      dark: 'Night mode',
+      auto: {
+        light: 'Following system (currently light)',
+        dark: 'Following system (currently dark)'
+      }
+    },
     languageLabel: 'Interface language',
     english: 'EN',
     chinese: '中文',
@@ -578,7 +585,14 @@ const zhCN: I18nMessages = {
       dark: '切换到夜间模式',
       auto: '切换到自动模式（跟随系统）'
     },
-    autoAppearanceLabel: '自动模式（跟随系统）',
+    appearanceModeStatus: {
+      light: '当前为日间模式',
+      dark: '当前为夜间模式',
+      auto: {
+        light: '跟随系统（当前为日间）',
+        dark: '跟随系统（当前为夜间）'
+      }
+    },
     languageLabel: '界面语言',
     english: 'EN',
     chinese: '中文',

@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { readSavedUserSettings } from '@/config/userSettings';
-import { useColorScheme } from '@/hooks/useColorScheme';
+import { useSystemColorScheme } from '@/hooks/useSystemColorScheme';
 import { useI18n } from '@/i18n';
 import { getThemeStyle } from '@/utils/themeColor';
 
@@ -37,7 +37,8 @@ function AppCrashFallback({ error, onRestart }: { error: Error; onRestart: () =>
   const { messages: i18n } = useI18n();
   // The crashed app took its theme variables with it when it unmounted.
   const { themeColor, appearanceMode } = readSavedUserSettings();
-  const appearance = useColorScheme(appearanceMode);
+  const systemAppearance = useSystemColorScheme(appearanceMode === 'auto');
+  const appearance = appearanceMode === 'auto' ? systemAppearance : appearanceMode;
   const themeStyle = getThemeStyle(themeColor, appearance) as React.CSSProperties;
 
   return (

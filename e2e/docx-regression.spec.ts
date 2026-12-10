@@ -331,7 +331,6 @@ for (const fixture of ['tracked', 'tracked-aliased']) {
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     await page.screenshot({ path: testInfo.outputPath('document-notice.png'), animations: 'disabled' });
-    await page.getByRole('button', { name: '切换到日间模式', exact: true }).click();
     await page.getByRole('button', { name: '切换到夜间模式', exact: true }).click();
     await notice.locator('.warning-chip__trigger').focus();
     await expect(tooltip).toBeVisible();

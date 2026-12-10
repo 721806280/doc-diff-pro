@@ -15,7 +15,7 @@ import { useI18n } from '@/i18n';
 import { useComparisonSession } from '@/hooks/useComparisonSession';
 import { useAnimationFrameRef } from '@/hooks/useAnimationFrameRef';
 import { useAutoClearNotice } from '@/hooks/useAutoClearNotice';
-import { useColorScheme } from '@/hooks/useColorScheme';
+import { useSystemColorScheme } from '@/hooks/useSystemColorScheme';
 import { useComparisonResultIndex } from '@/hooks/useComparisonResultIndex';
 import { useComparisonLayout } from '@/hooks/useComparisonLayout';
 import { useDiffActionPosition } from '@/hooks/useDiffActionPosition';
@@ -106,7 +106,8 @@ export default function App() {
     enableSimilarDiffs,
     similarDiffLevel
   } = settings;
-  const appearance = useColorScheme(appearanceMode);
+  const systemAppearance = useSystemColorScheme(appearanceMode === 'auto' || deploymentConfig.showHeader);
+  const appearance = appearanceMode === 'auto' ? systemAppearance : appearanceMode;
   const themeStyle = useMemo(() => getThemeStyle(themeColor, appearance), [appearance, themeColor]);
 
   const allowsLocalInput = deploymentConfig.documentInput !== 'external';
@@ -579,6 +580,7 @@ export default function App() {
           canResetDocuments={hasDocuments}
           showGithubLink={deploymentConfig.showGithubLink}
           settings={settings}
+          systemAppearance={systemAppearance}
           onSettingsChange={changeSettings}
           onSwapDocuments={swapDocuments}
           onResetDocuments={requestResetDocuments}

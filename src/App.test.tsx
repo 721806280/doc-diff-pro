@@ -67,10 +67,9 @@ describe('React app workflow', () => {
     expect(window.DocDiffPro).toBeUndefined();
   });
 
-  it('follows system appearance by default and stops listening in manual modes', () => {
+  it('uses system appearance for the toolbar while keeping manual appearance fixed', () => {
     const media = Object.assign(new EventTarget(), { matches: true });
     const matchMedia = vi.fn(() => media);
-    const removeListener = vi.spyOn(media, 'removeEventListener');
     vi.stubGlobal('matchMedia', matchMedia);
     renderApp();
 
@@ -79,6 +78,7 @@ describe('React app workflow', () => {
     const rootStyle = document.documentElement.style;
     expect(matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
     expect(rootStyle.getPropertyValue('--color-scheme')).toBe('dark');
+    expect(button.title).toBe('Following system (currently dark) · Switch to light mode');
 
     media.matches = false;
     act(() => {
@@ -86,15 +86,21 @@ describe('React app workflow', () => {
     });
     expect(app.style.getPropertyValue('--color-scheme')).toBe('light');
     expect(rootStyle.getPropertyValue('--color-scheme')).toBe('light');
+    expect(button.title).toBe('Following system (currently light) · Switch to night mode');
 
-    removeListener.mockClear();
     act(() => button.click());
-    expect(removeListener).toHaveBeenCalledWith('change', expect.any(Function));
+    expect(rootStyle.getPropertyValue('--color-scheme')).toBe('dark');
+    expect(button.getAttribute('aria-label')).toBe('Switch to light mode');
+    act(() => button.click());
+    expect(rootStyle.getPropertyValue('--color-scheme')).toBe('light');
+    expect(button.getAttribute('aria-label')).toBe('Switch to automatic mode (follow system)');
+
     media.matches = true;
     act(() => {
       media.dispatchEvent(new Event('change'));
     });
     expect(rootStyle.getPropertyValue('--color-scheme')).toBe('light');
+    expect(button.getAttribute('aria-label')).toBe('Switch to night mode');
   });
 
   it('rebuilds document errors when the interface locale changes', async () => {
