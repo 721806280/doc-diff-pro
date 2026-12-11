@@ -3,19 +3,6 @@ export const SUPPORTED_LOCALES = ['en', 'zh-CN'] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
 const en = {
-  pwa: {
-    install: 'Install app',
-    addToHomeScreen: 'Add to Home Screen',
-    iosInstructions:
-      'Open Share and choose Add to Home Screen. Open the new icon once while online to prepare it for offline use.',
-    offline: {
-      preparing: 'Preparing offline files…',
-      nextLaunch: 'Offline files ready for the next launch',
-      ready: 'Available offline',
-      unavailable: 'Offline files unavailable. Reopen while online to try again.'
-    },
-    updateReady: 'Update ready. Close this app’s windows and reopen it.'
-  },
   app: {
     documentTitle: 'DocDiff Pro - DOCX Document Comparison',
     retryCompare: 'Compare again',
@@ -34,6 +21,7 @@ const en = {
     confirmNewComparisonAction: 'Clear documents',
     cancelAction: 'Cancel',
     localProcessingNotice: 'Documents stay in this browser',
+    pwaUpdateReady: 'Update ready. Close this app’s windows and reopen it.',
     loadSample: 'Load sample',
     loadingSample: 'Loading sample...',
     sampleOriginalFileName: 'sample-baseline.docx',
@@ -462,18 +450,6 @@ const en = {
 export type I18nMessages = typeof en;
 
 const zhCN: I18nMessages = {
-  pwa: {
-    install: '安装应用',
-    addToHomeScreen: '添加到主屏幕',
-    iosInstructions: '打开浏览器的分享菜单，选择「添加到主屏幕」。安装后从新图标联网打开一次，等待离线资源准备完成。',
-    offline: {
-      preparing: '正在准备离线资源…',
-      nextLaunch: '离线资源已就绪，下次打开即可离线使用',
-      ready: '离线可用',
-      unavailable: '离线资源暂未就绪，请联网后重新打开。'
-    },
-    updateReady: '新版已就绪，关闭此应用的窗口后重新打开即可更新。'
-  },
   app: {
     documentTitle: 'DocDiff Pro - DOCX 文档比对',
     retryCompare: '重新比对',
@@ -492,6 +468,7 @@ const zhCN: I18nMessages = {
     confirmNewComparisonAction: '清空文档',
     cancelAction: '取消',
     localProcessingNotice: '文档仅在当前浏览器本地处理',
+    pwaUpdateReady: '新版已就绪，关闭此应用的窗口后重新打开即可更新。',
     loadSample: '加载示例',
     loadingSample: '正在加载...',
     sampleOriginalFileName: '示例-基准文档.docx',

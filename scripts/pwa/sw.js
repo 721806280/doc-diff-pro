@@ -45,17 +45,6 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-self.addEventListener('message', (event) => {
-  const port = event.ports[0];
-  if (event.data !== 'docdiff:check-offline' || !port) return;
-  event.waitUntil(
-    ensureRelease().then(
-      () => port.postMessage(release.version),
-      () => port.postMessage(null)
-    )
-  );
-});
-
 function ensureRelease() {
   releaseCheck ??= repairRelease().finally(() => {
     releaseCheck = undefined;

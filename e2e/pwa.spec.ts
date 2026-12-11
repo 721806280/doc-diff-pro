@@ -34,14 +34,13 @@ const test = base.extend<{ site: Awaited<ReturnType<typeof createSite>> }>({
   }
 });
 
-test('exposes a valid manifest and accepts a fresh prompt for reinstallation', async ({ page, context, site }) => {
+test('leaves installation to the browser and keeps the empty page clear', async ({ page, context, site }) => {
   await page.addInitScript(() => {
     window.__DOC_DIFF_CONFIG__ = { showSampleDocuments: false };
   });
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(site.url);
-  await expect(page.getByText('离线资源已就绪，下次打开即可离线使用', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '加载示例', exact: true })).toHaveCount(0);
+  await waitForActiveWorker(page);
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', BASE_PATH + 'manifest.webmanifest');
 
   const devtools = await context.newCDPSession(page);
@@ -50,25 +49,16 @@ test('exposes a valid manifest and accepts a fresh prompt for reinstallation', a
   expect(installabilityErrors.filter(({ errorId }) => errorId !== 'in-incognito')).toEqual([]);
   await devtools.detach();
 
-  await offerInstall(page);
-  const install = page.getByRole('button', { name: '安装应用', exact: true });
-  await expect(install).toBeInViewport();
-  await install.click();
-  await expect(install).toHaveCount(0);
-  expect(await page.evaluate(() => Reflect.get(window, 'installPromptCalls') as number)).toBe(1);
-  await offerInstall(page);
-  await expect(install).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-  await expect(install).toHaveCount(0);
-  await offerInstall(page);
-  await expect(install).toBeVisible();
-  await install.click();
-  expect(await page.evaluate(() => Reflect.get(window, 'installPromptCalls') as number)).toBe(2);
+  const installEventNotCanceled = await page.evaluate(() =>
+    window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }))
+  );
+  expect(installEventNotCanceled).toBe(true);
+  await expect(page.locator('.local-processing-strip')).toHaveCount(0);
 });
 
 test('prepares a new offline session after clearing site data', async ({ page, context, site }) => {
   await page.goto(site.url);
-  await expect(page.getByText('离线资源已就绪，下次打开即可离线使用', { exact: true })).toBeVisible();
+  await waitForActiveWorker(page);
   await page.evaluate(async () => {
     localStorage.setItem('doc-diff-locale', 'en');
     await caches.open('site-data-probe');
@@ -81,7 +71,7 @@ test('prepares a new offline session after clearing site data', async ({ page, c
   await devtools.detach();
 
   expect((await blank.goto(site.url))?.fromServiceWorker()).toBe(false);
-  await expect(blank.getByText('离线资源已就绪，下次打开即可离线使用', { exact: true })).toBeVisible();
+  await waitForActiveWorker(blank);
   expect(await blank.evaluate(() => localStorage.getItem('doc-diff-locale'))).toBeNull();
   expect(await blank.evaluate(() => caches.keys())).not.toContain('site-data-probe');
 
@@ -89,7 +79,7 @@ test('prepares a new offline session after clearing site data', async ({ page, c
   await context.setOffline(true);
   const reopened = await context.newPage();
   expect((await reopened.goto(site.url))?.fromServiceWorker()).toBe(true);
-  await expect(reopened.getByText('离线可用', { exact: true })).toBeVisible();
+  await expect(reopened.getByRole('button', { name: '加载示例', exact: true })).toBeVisible();
 });
 
 test('keeps online comparison available when the first offline preparation fails', async ({ page, context, site }) => {
@@ -97,19 +87,21 @@ test('keeps online comparison available when the first offline preparation fails
   const incomplete = new Map(release);
   incomplete.delete('samples/revised.docx');
   site.publish(incomplete);
+  const firstWorker = context.waitForEvent('serviceworker');
   await page.goto(site.url);
-  await expect(page.getByText('离线资源暂未就绪，请联网后重新打开。', { exact: true })).toBeVisible();
+  await firstWorker;
+  await expect.poll(() => workerState(page)).toBeNull();
   await loadDocuments(page);
 
   site.publish(release);
   const recovery = await context.newPage();
   await recovery.goto(site.url);
-  await expect(recovery.getByText('离线资源已就绪，下次打开即可离线使用', { exact: true })).toBeVisible();
+  await waitForActiveWorker(recovery);
   site.setOnline(false);
   await context.setOffline(true);
   const offline = await context.newPage();
   expect((await offline.goto(site.url))?.fromServiceWorker()).toBe(true);
-  await expect(offline.getByText('离线可用', { exact: true })).toBeVisible();
+  await expect(offline.getByRole('button', { name: '加载示例', exact: true })).toBeVisible();
 });
 
 test('reopens with the origin unavailable and compares local files and samples on first use', async ({
@@ -118,10 +110,9 @@ test('reopens with the origin unavailable and compares local files and samples o
   site
 }) => {
   await page.goto(site.url);
-  await expect(page.getByText('离线资源已就绪，下次打开即可离线使用', { exact: true })).toBeVisible();
+  await waitForActiveWorker(page);
   const online = await context.newPage();
-  await online.goto(site.url);
-  await expect(online.getByText('离线可用', { exact: true })).toBeVisible();
+  expect((await online.goto(site.url))?.fromServiceWorker()).toBe(true);
   expect(await online.evaluate(async () => (await fetch('./unlisted.docx')).ok)).toBe(true);
   const hasUnlistedFile = await online.evaluate(async () =>
     Boolean(await caches.match(new URL('./unlisted.docx', location.href).href))
@@ -134,7 +125,7 @@ test('reopens with the origin unavailable and compares local files and samples o
   const offline = await context.newPage();
   expect((await offline.goto(site.url))?.fromServiceWorker()).toBe(true);
   await expect(pageRelease(offline)).toHaveAttribute('content', /^[a-f0-9]{24}$/);
-  await expect(offline.getByText('离线可用', { exact: true })).toBeVisible();
+  await expect(offline.locator('.local-processing-strip').getByRole('status')).toHaveCount(0);
   const compareWorker = offline.waitForEvent('worker');
   await loadDocuments(offline);
   expect(new URL((await compareWorker).url()).pathname).toContain(BASE_PATH + 'assets/diffWorker-');
@@ -150,10 +141,9 @@ test('reopens with the origin unavailable and compares local files and samples o
 
 test('recovers missing assets without requiring a different worker version', async ({ page, context, site }) => {
   await page.goto(site.url);
-  await expect(page.getByText('离线资源已就绪，下次打开即可离线使用', { exact: true })).toBeVisible();
+  await waitForActiveWorker(page);
   const app = await context.newPage();
-  await app.goto(site.url);
-  await expect(app.getByText('离线可用', { exact: true })).toBeVisible();
+  expect((await app.goto(site.url))?.fromServiceWorker()).toBe(true);
   const deleted = await app.evaluate(async () => {
     for (const name of await caches.keys()) {
       const cache = await caches.open(name);
@@ -174,7 +164,6 @@ test('recovers missing assets without requiring a different worker version', asy
   site.setOnline(true);
   await context.setOffline(false);
   expect((await app.reload())?.status()).toBe(200);
-  await expect(app.getByText('离线可用', { exact: true })).toBeVisible();
   site.setOnline(false);
   await context.setOffline(true);
   await app.reload();
@@ -187,11 +176,10 @@ test('keeps open reviews on one version and retires the app worker after closing
   site
 }, testInfo) => {
   await page.goto(site.url);
-  await expect(page.getByText('离线资源已就绪，下次打开即可离线使用', { exact: true })).toBeVisible();
+  await waitForActiveWorker(page);
   const firstRelease = await pageRelease(page).getAttribute('content');
   const review = await context.newPage();
-  await review.goto(site.url);
-  await expect(review.getByText('离线可用', { exact: true })).toBeVisible();
+  expect((await review.goto(site.url))?.fromServiceWorker()).toBe(true);
   await loadDocuments(review);
 
   const revisedDir = testInfo.outputPath('revised-build');
@@ -224,9 +212,8 @@ test('keeps open reviews on one version and retires the app worker after closing
   await expect.poll(() => workerState(page)).toEqual({ active: 'activated', waiting: false });
 
   const updated = await context.newPage();
-  await updated.goto(site.url);
+  expect((await updated.goto(site.url))?.fromServiceWorker()).toBe(true);
   await expect(pageRelease(updated)).not.toHaveAttribute('content', firstRelease!);
-  await expect(updated.getByText('离线可用', { exact: true })).toBeVisible();
   const otherCache = 'docdiff-pwa:%2Funrelated%2F:another-release';
   await updated.evaluate((name) => caches.open(name), otherCache);
 
@@ -282,7 +269,7 @@ test('replaces a legacy query-string worker at the same scope', async ({ page, c
     try {
       await reopened.goto(site.url);
       expect(await reopened.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(site.url + 'sw.js');
-      await expect(reopened.getByText('离线可用', { exact: true })).toBeVisible();
+      await expect(reopened.getByRole('button', { name: '加载示例', exact: true })).toBeVisible();
       expect(await reopened.evaluate(() => caches.keys())).toContain('doc-diff-pro-legacy');
     } finally {
       await reopened.close();
@@ -291,7 +278,7 @@ test('replaces a legacy query-string worker at the same scope', async ({ page, c
 });
 
 for (const path of ['/', '/document-tools/']) {
-  test(`installs and reopens offline at ${path}`, async ({ browser }, testInfo) => {
+  test(`registers and reopens offline at ${path}`, async ({ browser }, testInfo) => {
     const outDir = testInfo.outputPath('site-build');
     await buildVariant(outDir, path, 'enabled');
     const site = await createSite(outDir, path);
@@ -303,23 +290,20 @@ for (const path of ['/', '/document-tools/']) {
     try {
       const page = await context.newPage();
       await page.goto(site.url);
-      await expect(page.getByText('离线资源已就绪，下次打开即可离线使用', { exact: true })).toBeVisible();
+      await waitForActiveWorker(page);
       const manifest = await page.request.get(site.url + 'manifest.webmanifest');
       expect(await manifest.json()).toMatchObject({ id: path, start_url: './', scope: './', display: 'standalone' });
       expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)).toBe(site.url);
-      const instructions = page.getByRole('button', { name: '添加到主屏幕', exact: true });
-      await expect(instructions).toBeInViewport();
-      await expect(page.getByRole('button', { name: '加载示例', exact: true })).toBeInViewport();
-      await instructions.click();
-      await expect(page.getByText(/从新图标联网打开一次/)).toBeVisible();
+      const strip = page.locator('.local-processing-strip');
+      await expect(strip.getByRole('button')).toHaveCount(1);
+      await expect(strip.getByRole('button', { name: '加载示例', exact: true })).toBeInViewport();
+      await expect(strip.getByRole('status')).toHaveCount(0);
 
       site.setOnline(false);
       await context.setOffline(true);
-      await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
       const reopened = await context.newPage();
       expect((await reopened.goto(site.url + 'index.html'))?.fromServiceWorker()).toBe(true);
-      await expect(reopened.getByText('离线可用', { exact: true })).toBeVisible();
-      await expect(reopened.getByRole('button', { name: '添加到主屏幕', exact: true })).toHaveCount(0);
+      await expect(reopened.getByRole('button', { name: '加载示例', exact: true })).toBeVisible();
     } finally {
       await context.close();
       await site.close();
@@ -331,18 +315,8 @@ function pageRelease(page: Page) {
   return page.locator('meta[name="docdiff-release"]');
 }
 
-async function offerInstall(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const event = new Event('beforeinstallprompt', { cancelable: true });
-    Object.defineProperty(event, 'prompt', {
-      value: () => {
-        const previous = Reflect.get(window, 'installPromptCalls') as number | undefined;
-        Reflect.set(window, 'installPromptCalls', (previous ?? 0) + 1);
-        return Promise.resolve({ outcome: 'dismissed' });
-      }
-    });
-    window.dispatchEvent(event);
-  });
+async function waitForActiveWorker(page: Page): Promise<void> {
+  await expect.poll(() => workerState(page)).toEqual({ active: 'activated', waiting: false });
 }
 
 async function loadDocuments(page: Page): Promise<void> {
