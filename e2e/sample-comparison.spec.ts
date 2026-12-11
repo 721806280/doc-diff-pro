@@ -4,10 +4,8 @@ import { resolve } from 'node:path';
 import { PDFDict, PDFDocument, PDFName, PDFStream, PageSizes } from 'pdf-lib';
 
 test('downloads the sample comparison directly as a landscape PDF', async ({ page }) => {
-  if (test.info().project.name.startsWith('mobile')) {
-    await page.setViewportSize({ width: 320, height: 844 });
-    await page.emulateMedia({ colorScheme: 'dark' });
-  }
+  const mobile = test.info().project.name.startsWith('mobile');
+  if (mobile) await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('./');
   await page.locator('.local-processing-strip button').click();
 
@@ -18,23 +16,29 @@ test('downloads the sample comparison directly as a landscape PDF', async ({ pag
 
   const exportButton = page.locator('.nav-triggers .btn-action-nav--next + .navigator-export');
   await expect(exportButton).toBeVisible();
-  expect(
-    await exportButton.evaluate((button) => {
-      const next = button.previousElementSibling!.getBoundingClientRect();
-      const action = button.getBoundingClientRect();
-      const row = button.parentElement!.getBoundingClientRect();
-      const progress = button.closest('.navigator-controls')!.querySelector('.diff-progress')!.getBoundingClientRect();
-      const progressCenter = progress.top + progress.height / 2;
-      const actionCenter = action.top + action.height / 2;
-      return (
-        Math.abs(action.top - next.top) < 1 &&
-        next.right <= action.left &&
-        action.right <= row.right + 1 &&
-        Math.abs(progressCenter - actionCenter) < 1 &&
-        progress.right <= row.left
-      );
-    })
-  ).toBe(true);
+  for (const width of mobile ? [600, 414, 320] : [null]) {
+    if (width !== null) await page.setViewportSize({ width, height: 844 });
+    expect(
+      await exportButton.evaluate((button) => {
+        const controls = button.closest('.navigator-controls')!;
+        const next = button.previousElementSibling!.getBoundingClientRect();
+        const action = button.getBoundingClientRect();
+        const row = button.parentElement!.getBoundingClientRect();
+        const progress = controls.querySelector('.diff-progress')!.getBoundingClientRect();
+        const gap = parseFloat(getComputedStyle(controls).columnGap);
+        return (
+          Math.abs(action.top - next.top) < 1 &&
+          next.right <= action.left &&
+          action.right <= controls.getBoundingClientRect().right + 1 &&
+          Math.abs(progress.top + progress.height / 2 - (action.top + action.height / 2)) < 1 &&
+          Math.abs(row.left - progress.right - gap) < 1
+        );
+      })
+    ).toBe(true);
+    const percentage = page.locator('.diff-progress-meta strong');
+    if (width === 320) await expect(percentage).toBeHidden();
+    else await expect(percentage).toBeVisible();
+  }
 
   const downloading = page.waitForEvent('download');
   await exportButton.click();

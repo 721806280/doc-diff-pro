@@ -405,14 +405,14 @@ button.summary-chip.active .summary-chip__chevron {
   }
 
   .navigator-controls {
-    justify-content: space-between;
     gap: 8px;
     padding-top: 6px;
     border-top: 1px solid var(--border-subtle);
   }
 
   .diff-progress {
-    flex-shrink: 1;
+    flex: 1;
+    container: diff-progress / inline-size;
   }
 
   .nav-triggers {
@@ -461,16 +461,18 @@ button.summary-chip.active .summary-chip__chevron {
     white-space: normal;
   }
 
-  .diff-progress-meta strong {
-    display: none;
-  }
-
   .diff-progress-count {
     flex-shrink: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+@container diff-progress (max-width: 96px) {
+  .diff-progress-meta strong {
+    display: none;
   }
 }
 
