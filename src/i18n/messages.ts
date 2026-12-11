@@ -328,6 +328,10 @@ const en = {
     }
   },
   diffNavigator: {
+    exportPdf: 'Export',
+    exportPdfHint: 'Download the side-by-side comparison as a PDF.',
+    preparingPdf: 'Preparing PDF…',
+    exportPdfFailed: 'Could not create the comparison PDF. Try exporting again.',
     noDiffsTag: 'No differences',
     noDiffsWithinScope: 'No differences in parsed content',
     differenceCount(count: number): string {
@@ -761,6 +765,10 @@ const zhCN: I18nMessages = {
     }
   },
   diffNavigator: {
+    exportPdf: '导出',
+    exportPdfHint: '将双栏比对保存为 PDF',
+    preparingPdf: '正在准备 PDF…',
+    exportPdfFailed: 'PDF 生成失败，请重试导出。',
     noDiffsTag: '无差异',
     noDiffsWithinScope: '已解析内容无差异',
     differenceCount(count: number): string {

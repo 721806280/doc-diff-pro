@@ -25,6 +25,7 @@
     "diff-match-patch": "^1.0.5",
     "dompurify": "^3.5.0",
     "mammoth": "npm:@xm721806280/mammoth@1.13.1-rc1",
+    "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

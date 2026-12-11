@@ -1,13 +1,103 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { PDFDict, PDFDocument, PDFName, PDFStream, PageSizes } from 'pdf-lib';
 
-test('loads the sample documents and renders a comparison', async ({ page }) => {
+test('downloads the sample comparison directly as a landscape PDF', async ({ page }) => {
+  if (test.info().project.name.startsWith('mobile')) {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+  }
   await page.goto('./');
   await page.locator('.local-processing-strip button').click();
 
   await expect(page.locator('.floating-navigator')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.docx-render-content')).toHaveCount(2);
   await expect(page.locator('.summary-chip.similarity')).toHaveCount(1);
+  await expect(page.locator('.warning-chip').first()).toBeVisible();
+
+  const exportButton = page.locator('.nav-triggers .btn-action-nav--next + .navigator-export');
+  await expect(exportButton).toBeVisible();
+  expect(
+    await exportButton.evaluate((button) => {
+      const next = button.previousElementSibling!.getBoundingClientRect();
+      const action = button.getBoundingClientRect();
+      const row = button.parentElement!.getBoundingClientRect();
+      const progress = button.closest('.navigator-controls')!.querySelector('.diff-progress')!.getBoundingClientRect();
+      const progressCenter = progress.top + progress.height / 2;
+      const actionCenter = action.top + action.height / 2;
+      return (
+        Math.abs(action.top - next.top) < 1 &&
+        next.right <= action.left &&
+        action.right <= row.right + 1 &&
+        Math.abs(progressCenter - actionCenter) < 1 &&
+        progress.right <= row.left
+      );
+    })
+  ).toBe(true);
+
+  const downloading = page.waitForEvent('download');
+  await exportButton.click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe('sample-baseline-comparison.pdf');
+  const pdf = await PDFDocument.load(await readFile(await download.path()));
+  expect(pdf.getPageCount()).toBeGreaterThan(1);
+  const [height, width] = PageSizes.A4;
+  for (const sheet of pdf.getPages()) {
+    expect(sheet.getSize()).toEqual({ width, height });
+  }
+  expect(await paymentChartVisible(page, pdf)).toEqual([true, true]);
+  await expect(exportButton).toBeEnabled();
 });
+
+test('continues a row taller than a page across PDF pages', async ({ page }) => {
+  await page.goto('./');
+  const inputs = page.locator('input[type="file"]');
+  await inputs.nth(0).setInputFiles(resolve('e2e/fixtures/long-table-semantic-original.docx'));
+  await inputs.nth(1).setInputFiles(resolve('e2e/fixtures/long-table-semantic-revised.docx'));
+
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const pdf = await PDFDocument.load(await readFile(await (await downloading).path()));
+  expect(pdf.getPageCount()).toBeGreaterThan(1);
+});
+
+async function paymentChartVisible(page: Page, pdf: PDFDocument): Promise<boolean[]> {
+  const rasters = pdf.getPages().flatMap((sheet) => {
+    const images = sheet.node.Resources()!.lookup(PDFName.of('XObject'), PDFDict);
+    return images.keys().map((key) => Buffer.from(images.lookup(key, PDFStream).getContents()).toString('base64'));
+  });
+  return page.evaluate(async (rasters) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 226;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    const visible = [false, false];
+    for (const bytes of rasters) {
+      const image = new Image();
+      image.src = 'data:image/jpeg;base64,' + bytes;
+      await image.decode();
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      for (let pane = 0; pane < visible.length; pane++) {
+        if (visible[pane]) continue;
+        const pixels = context.getImageData(pane * 160, 25, 160, 187).data;
+        let matching = 0;
+        for (let pixel = 0; pixel < pixels.length; pixel += 4) {
+          // The payment chart uses #2894bc for the go-live payment bar.
+          if (
+            Math.abs(pixels[pixel]! - 40) < 14 &&
+            Math.abs(pixels[pixel + 1]! - 148) < 14 &&
+            Math.abs(pixels[pixel + 2]! - 188) < 14
+          )
+            matching++;
+        }
+        visible[pane] = matching >= 100;
+      }
+      if (visible.every(Boolean)) break;
+    }
+    return visible;
+  }, rasters);
+}
 
 /**
  * Contract figures illustrate their neighboring clauses while demonstrating

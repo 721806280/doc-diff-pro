@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
+import { PDFDocument } from 'pdf-lib';
 import { writePwaBuild } from '../scripts/pwa/build';
 
 const BASE_PATH = process.env.VITE_BASE_PATH?.trim() || '/doc-diff-pro/';
@@ -137,6 +138,12 @@ test('reopens with the origin unavailable and compares local files and samples o
   expect((await samples.goto(site.url))?.fromServiceWorker()).toBe(true);
   await samples.getByRole('button', { name: '加载示例', exact: true }).click();
   await expect(samples.locator('.floating-navigator')).toBeVisible({ timeout: 30_000 });
+  const downloading = samples.waitForEvent('download');
+  await samples.getByRole('button', { name: '导出', exact: true }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe('示例-基准文档-comparison.pdf');
+  const pdf = await PDFDocument.load(await readFile(await download.path()));
+  expect(pdf.getPageCount()).toBeGreaterThan(1);
 });
 
 test('recovers missing assets without requiring a different worker version', async ({ page, context, site }) => {

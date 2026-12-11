@@ -12,7 +12,13 @@ import DiffNavigator from './DiffNavigator';
 import { ConfirmModal, IgnoredDiffModal, LayoutNoiseModal, SimilarDiffModal } from './ReviewModals';
 
 const renders = createRenderRegistry();
-const noKindFilter = { diffKindFilter: null, onChangeDiffKind: () => undefined };
+const navigatorActions = {
+  diffKindFilter: null,
+  onChangeDiffKind: () => undefined,
+  canExportPdf: true,
+  preparingPdf: false,
+  onExportPdf: () => undefined
+};
 
 beforeEach(() => setLocale('zh-CN'));
 
@@ -114,7 +120,7 @@ describe('review components', () => {
     const events: string[] = [];
     const { host } = renders.render(
       <DiffNavigator
-        {...noKindFilter}
+        {...navigatorActions}
         documents={{ A: createEmptyDocument(), B: createEmptyDocument() }}
         summary={summary()}
         activeDiffCount={2}
@@ -145,7 +151,7 @@ describe('review components', () => {
   it('does not render a separate figure count chip', () => {
     const { host } = renders.render(
       <DiffNavigator
-        {...noKindFilter}
+        {...navigatorActions}
         documents={{ A: createEmptyDocument(), B: createEmptyDocument() }}
         summary={{
           ...summary(),
@@ -173,7 +179,7 @@ describe('review components', () => {
     if (coverage === 'warning') original.warnings = ['Unsupported field'];
     const { host } = renders.render(
       <DiffNavigator
-        {...noKindFilter}
+        {...navigatorActions}
         documents={{ A: original, B: createEmptyDocument() }}
         summary={{ ...summary(), total: 0, inserted: 0, deleted: 0, modified: 0, similarity: 1 }}
         activeDiffCount={0}
@@ -203,7 +209,7 @@ describe('review components', () => {
     };
     const { host } = renders.render(
       <DiffNavigator
-        {...noKindFilter}
+        {...navigatorActions}
         documents={{ A: createEmptyDocument(), B: createEmptyDocument() }}
         summary={noisySummary}
         activeDiffCount={2}
@@ -247,7 +253,7 @@ describe('review components', () => {
     const events: string[] = [];
     const { host } = renders.render(
       <DiffNavigator
-        {...noKindFilter}
+        {...navigatorActions}
         documents={{ A: createEmptyDocument(), B: createEmptyDocument() }}
         summary={summary()}
         activeDiffCount={0}
@@ -264,6 +270,7 @@ describe('review components', () => {
     );
     expect(host.textContent).toContain('差异 0/3');
     expect(host.textContent).toContain('当前差异已全部忽略');
+    expect(host.querySelector('.ignored-empty + .navigator-export')?.textContent).toBe('导出');
     const restore = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
       button.textContent?.includes('恢复全部')
     );

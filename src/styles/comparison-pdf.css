@@ -1,0 +1,125 @@
+.comparison-pdf {
+  --column-gap: 28px;
+  --document-text: #172033;
+  --surface-chip: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-tertiary: #64748b;
+  --muted-chip-bg: #f1f5f9;
+  --accent: #4338ca;
+  --ins-rgb: 22, 163, 74;
+  --del-rgb: 220, 38, 38;
+  --ins-text: #166534;
+  --del-text: #991b1b;
+  --ins-border: #86c59e;
+  --del-border: #efaba6;
+  --gradient-ins: #e3f7e9;
+  --gradient-del: #fce9e7;
+  --ignored-text: #475569;
+  --ignored-bg: #f1f5f9;
+  --ignored-border: #94a3b8;
+  --deleted-image-opacity: 1;
+  --warning-soft: #fef3c7;
+  --warning-soft-strong: #fde68a;
+  --warning-border: #fbbf24;
+  --warning-border-strong: #d97706;
+  --warning-ink: #78350f;
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr) 24px;
+  gap: 12px;
+  padding: 30px 42px 20px;
+  overflow: hidden;
+  direction: ltr;
+  color-scheme: light;
+  color: var(--document-text);
+  background: #fff;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+}
+
+.comparison-pdf,
+.comparison-pdf * {
+  box-sizing: border-box;
+}
+
+.comparison-pdf__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--column-gap);
+  min-height: 0;
+}
+
+.comparison-pdf__heading {
+  min-width: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--del-text);
+}
+
+.comparison-pdf__heading + .comparison-pdf__heading {
+  color: var(--ins-text);
+}
+
+.comparison-pdf__name {
+  display: block;
+  overflow: hidden;
+  color: var(--document-text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comparison-pdf__column {
+  overflow: hidden;
+  min-width: 0;
+}
+
+.comparison-pdf .comparison-pdf__flow {
+  display: flow-root;
+}
+
+.comparison-pdf .docx-render-content table {
+  table-layout: fixed;
+  margin: 1.2rem 0;
+}
+
+.comparison-pdf .docx-render-content :is(th, td) {
+  padding: 6px 7px;
+}
+
+.comparison-pdf .docx-render-content img[src] {
+  max-height: 490px;
+  object-fit: contain;
+}
+
+.comparison-pdf .docx-render-content :is(ins, del) {
+  box-shadow: none !important;
+  transition: none;
+}
+
+.comparison-pdf .docx-render-content :is(ins, del):not([data-diff-image]) {
+  padding: 0;
+  border-radius: 1px;
+  border-bottom-width: 1px;
+  font-weight: inherit;
+}
+
+.comparison-pdf .docx-render-content .ignored-diff {
+  opacity: 1;
+}
+
+.comparison-pdf__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border-subtle);
+  color: #475569;
+  font-size: 11px;
+}
+
+.comparison-pdf__footer > span:last-child {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}

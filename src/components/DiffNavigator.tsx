@@ -21,6 +21,9 @@ type DiffNavigatorProps = {
   onLocateIgnored: (id: string) => void;
   onRestoreIgnored: (id: string) => void;
   onRestoreAllIgnored: () => void;
+  canExportPdf: boolean;
+  preparingPdf: boolean;
+  onExportPdf: () => void;
 };
 
 const DIFF_KINDS = ['modified', 'inserted', 'deleted'] as const;
@@ -43,7 +46,10 @@ export default memo(function DiffNavigator({
   onNext,
   onLocateIgnored,
   onRestoreIgnored,
-  onRestoreAllIgnored
+  onRestoreAllIgnored,
+  canExportPdf,
+  preparingPdf,
+  onExportPdf
 }: DiffNavigatorProps) {
   const { locale, messages: i18n } = useI18n();
   const [ignoredOpen, setIgnoredOpen] = useState(false);
@@ -73,9 +79,37 @@ export default memo(function DiffNavigator({
     if (summary.layoutNoiseFiltered === 0) setLayoutOpen(false);
   }, [summary.layoutNoiseFiltered]);
 
+  const exportButton = (
+    <button
+      type="button"
+      className="btn-action-nav navigator-export"
+      title={i18n.diffNavigator.exportPdfHint}
+      aria-label={preparingPdf ? i18n.diffNavigator.preparingPdf : undefined}
+      aria-busy={preparingPdf}
+      disabled={!canExportPdf || preparingPdf}
+      onClick={onExportPdf}
+    >
+      <span className="btn-action-nav__icon" aria-hidden="true">
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+        </svg>
+      </span>
+      <span className="btn-action-nav__label">{i18n.diffNavigator.exportPdf}</span>
+    </button>
+  );
+
   return (
     <>
-      <div className="floating-navigator">
+      <div className={`floating-navigator${summary.total === 0 ? ' floating-navigator--no-diffs' : ''}`}>
         <div className="navigator-summary">
           <div className="summary-strip">
             <span className="summary-chip similarity" title={i18n.diffNavigator.similarityTitle}>
@@ -213,18 +247,24 @@ export default memo(function DiffNavigator({
                   </svg>
                 </span>
               </button>
+              {exportButton}
             </div>
           </div>
-        ) : summary.total > 0 ? (
-          <div className="ignored-empty">
-            <span>
-              {diffKindFilter ? i18n.diffNavigator.allFilteredDiffsIgnored : i18n.diffNavigator.allDiffsIgnored}
-            </span>
-            <button type="button" onClick={diffKindFilter ? () => onChangeDiffKind(null) : onRestoreAllIgnored}>
-              {diffKindFilter ? i18n.diffNavigator.showAllDiffs : i18n.diffNavigator.restoreIgnored}
-            </button>
+        ) : (
+          <div className="navigator-idle-actions">
+            {summary.total > 0 && (
+              <div className="ignored-empty">
+                <span>
+                  {diffKindFilter ? i18n.diffNavigator.allFilteredDiffsIgnored : i18n.diffNavigator.allDiffsIgnored}
+                </span>
+                <button type="button" onClick={diffKindFilter ? () => onChangeDiffKind(null) : onRestoreAllIgnored}>
+                  {diffKindFilter ? i18n.diffNavigator.showAllDiffs : i18n.diffNavigator.restoreIgnored}
+                </button>
+              </div>
+            )}
+            {exportButton}
           </div>
-        ) : null}
+        )}
       </div>
 
       <IgnoredDiffModal

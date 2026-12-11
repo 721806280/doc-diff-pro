@@ -11,11 +11,13 @@ const mocks = vi.hoisted(() => ({
   parseDocx: vi.fn(),
   compareDocuments: vi.fn(),
   resolveTableStructureHint: vi.fn(),
-  loadSampleDocuments: vi.fn()
+  loadSampleDocuments: vi.fn(),
+  createComparisonPdf: vi.fn()
 }));
 
 vi.mock('@/services/docxParser', () => ({ parseDocx: mocks.parseDocx }));
 vi.mock('@/services/sampleDocuments', () => ({ loadSampleDocuments: mocks.loadSampleDocuments }));
+vi.mock('@/services/comparisonPdf', () => ({ createComparisonPdf: mocks.createComparisonPdf }));
 vi.mock('@/services/diffEngine', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/diffEngine')>()),
   compareDocuments: mocks.compareDocuments
@@ -47,6 +49,7 @@ describe('React app workflow', () => {
     mocks.compareDocuments.mockReset().mockResolvedValue(emptyComparison());
     mocks.resolveTableStructureHint.mockReset().mockReturnValue(null);
     mocks.loadSampleDocuments.mockReset();
+    mocks.createComparisonPdf.mockReset().mockResolvedValue(new Blob(['%PDF-'], { type: 'application/pdf' }));
     Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: vi.fn() });
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   });
@@ -225,8 +228,10 @@ describe('React app workflow', () => {
     expect(focusedDiff()).toBe('diff-1');
   });
 
-  it('shows an empty comparison result without keeping either pane in a loading state', async () => {
-    mocks.parseDocx.mockResolvedValue(parsed(''));
+  it.each([false, true])('shows and exports an empty result with limited coverage %s', async (limited) => {
+    const documentResult = parsed('');
+    if (limited) documentResult.warnings = ['Unsupported field'];
+    mocks.parseDocx.mockResolvedValue(documentResult);
     mocks.compareDocuments.mockResolvedValue({ ...emptyComparison(), originalHtml: '', revisedHtml: '' });
     renderApp();
     await selectFile(0, new File(['docx'], 'empty-a.docx'));
@@ -236,7 +241,81 @@ describe('React app workflow', () => {
     expect(host.querySelectorAll('.spinner-large')).toHaveLength(0);
     expect(host.querySelectorAll('.docx-render-content')).toHaveLength(2);
     expect(mocks.compareDocuments).toHaveBeenCalledTimes(1);
+
+    const { click } = mockPdfDownload();
+    await exportComparison();
+    expect(click).toHaveBeenCalledOnce();
+    expect(mocks.createComparisonPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        summary: expect.stringContaining(limited ? 'No differences in parsed content' : 'No differences')
+      }),
+      expect.any(AbortSignal)
+    );
   });
+
+  it('exports snapshots of both panes with their filter and ignored differences', async () => {
+    const comparison = tableComparison();
+    await mountComparedApp({
+      ...comparison,
+      revisedHtml: comparison.revisedHtml + '<p><ins data-diff-id="diff-2">Added clause</ins></p>',
+      summary: { ...comparison.summary, total: 2, inserted: 1 }
+    });
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', cancelable: true })));
+    act(() => host.querySelector<HTMLButtonElement>('.kind-filter.inserted')!.click());
+    const original = host.querySelector('.side-original .docx-render-content');
+    const { filenames } = mockPdfDownload();
+    await exportComparison();
+    const [input] = mocks.createComparisonPdf.mock.calls[0]!;
+    expect(input.filter).toBe('inserted');
+    expect(input.panes[0].content).not.toBe(original);
+    expect(input.panes[0].content.querySelector('table del.ignored-diff')?.textContent).toBe('old');
+    expect(input.panes[1].content.querySelector('table ins')?.textContent).toBe('new');
+    expect(filenames).toEqual(['baseline-comparison.pdf']);
+  });
+
+  it.each([false, true])('finishes PDF generation with document replacement %s', async (replace) => {
+    await mountComparedApp(singleSidedComparison('inserted'));
+    const pdf = deferred<Blob>();
+    mocks.createComparisonPdf.mockReturnValueOnce(pdf.promise);
+    const { click } = mockPdfDownload();
+    const button = host.querySelector<HTMLButtonElement>('.navigator-export')!;
+    await exportComparison();
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.textContent).toBe('Export');
+    expect(click).not.toHaveBeenCalled();
+    if (replace) {
+      mocks.parseDocx.mockResolvedValueOnce(parsed('<p>Replacement document</p>'));
+      await selectFile(0, new File(['new'], 'replacement.docx'));
+    }
+    const [, signal] = mocks.createComparisonPdf.mock.calls[0]!;
+    expect(signal.aborted).toBe(replace);
+    await act(async () => pdf.resolve(new Blob(['%PDF-'], { type: 'application/pdf' })));
+    expect(click).toHaveBeenCalledTimes(replace ? 0 : 1);
+    if (!replace) expect(button.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('shows an export error and makes the button available again', async () => {
+    await mountComparedApp();
+    mocks.createComparisonPdf.mockRejectedValueOnce(new Error('Cannot render PDF'));
+    await exportComparison();
+    expect(host.querySelector('.compare-toast')?.textContent).toContain('Could not create the comparison PDF.');
+    expect(host.querySelector<HTMLButtonElement>('.navigator-export')?.disabled).toBe(false);
+  });
+
+  async function exportComparison(): Promise<void> {
+    act(() => host.querySelector<HTMLButtonElement>('.navigator-export')!.click());
+    await act(async () => vi.dynamicImportSettled());
+  }
+
+  function mockPdfDownload() {
+    const filenames: string[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:comparison');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      filenames.push(this.download);
+    });
+    return { click, filenames };
+  }
 
   it('moves diff actions when the same difference is selected on the other pane', async () => {
     await mountComparedApp();

@@ -19,6 +19,7 @@ import { useAutoClearNotice } from '@/hooks/useAutoClearNotice';
 import { useSystemColorScheme } from '@/hooks/useSystemColorScheme';
 import { useComparisonResultIndex } from '@/hooks/useComparisonResultIndex';
 import { useComparisonLayout } from '@/hooks/useComparisonLayout';
+import { useComparisonExport } from '@/hooks/useComparisonExport';
 import { useDiffActionPosition } from '@/hooks/useDiffActionPosition';
 import { useDocumentSession } from '@/hooks/useDocumentSession';
 import type { DocDiffProState, ExternalDocumentMeta } from '@/services/externalDocumentApi';
@@ -76,6 +77,7 @@ export default function App() {
   const mobilePaneFrame = useAnimationFrameRef();
   const paneA = useRef<HTMLDivElement>(null);
   const paneB = useRef<HTMLDivElement>(null);
+  const { exportPdf, cancelExport, preparing: preparingPdf } = useComparisonExport();
   const preferredDiffActionElement = useRef<HTMLElement | null>(null);
   const latestCurrentDiff = useLatestRef(currentDiff);
   const latestImagePreview = useLatestRef(imagePreview);
@@ -115,13 +117,14 @@ export default function App() {
   const allowsExternalApi = deploymentConfig.documentInput !== 'local';
 
   const clearReviewState = useCallback(() => {
+    cancelExport();
     setIgnoredDiffs(new Map());
     setSimilarOpen(false);
     setImagePreview(null);
     preferredDiffActionElement.current = null;
     resetTableHintRef.current();
     clearDiffActionPositionRef.current();
-  }, []);
+  }, [cancelExport]);
 
   useEffect(() => {
     document.title = i18n.app.documentTitle;
@@ -560,6 +563,31 @@ export default function App() {
     [clearDiffActionPosition, restoreAllIgnored, settings.enableDiffIgnore]
   );
 
+  const onExportPdf = useCallback(() => {
+    const chips = paneA.current?.closest('.app-container')?.querySelectorAll('.summary-strip .summary-chip');
+    exportPdf(
+      {
+        panes: [
+          {
+            title: i18n.app.documents.A.title,
+            name: documents.A.name,
+            content: paneA.current?.querySelector<HTMLElement>('.docx-render-content') ?? null
+          },
+          {
+            title: i18n.app.documents.B.title,
+            name: documents.B.name,
+            content: paneB.current?.querySelector<HTMLElement>('.docx-render-content') ?? null
+          }
+        ],
+        summary: Array.from(chips ?? [], (chip) => chip.textContent?.trim())
+          .filter(Boolean)
+          .join(' · '),
+        filter: diffKindFilter
+      },
+      () => setNotice(i18n.diffNavigator.exportPdfFailed)
+    );
+  }, [diffKindFilter, documents.A.name, documents.B.name, exportPdf, i18n]);
+
   const requestResetDocuments = useCallback(() => {
     if (hasDocuments) {
       setConfirmResetOpen(true);
@@ -626,6 +654,9 @@ export default function App() {
           onLocateIgnored={onLocateIgnored}
           onRestoreIgnored={restoreIgnored}
           onRestoreAllIgnored={restoreAllIgnored}
+          canExportPdf={!processing}
+          preparingPdf={preparingPdf}
+          onExportPdf={onExportPdf}
         />
       )}
 
