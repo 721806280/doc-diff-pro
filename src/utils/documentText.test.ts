@@ -108,6 +108,34 @@ describe('documentText utilities', () => {
     expect(text).toContain('ii. Early');
   });
 
+  it('keeps zero and negative list ordinals, including an explicit item reset', () => {
+    const { text } = buildTextMapping(
+      bodyFromHtml('<ol start="-1"><li>Minus</li><li>Zero</li><li value="0">Reset</li><li>Next</li></ol>')
+    );
+    expect(text).toBe('-1. Minus\n0. Zero\n0. Reset\n1. Next\n');
+  });
+
+  it('counts reversed lists using only their direct items and respects an explicit start', () => {
+    const { text } = buildTextMapping(
+      bodyFromHtml(
+        '<ol reversed><li>Outer<ol><li>Nested</li></ol></li><li>Last</li></ol>' +
+          '<ol reversed start="0"><li>Zero</li><li>Minus</li></ol>'
+      )
+    );
+    expect(text).toContain('2. Outer\n1. Nested\n1. Last\n');
+    expect(text).toContain('0. Zero\n-1. Minus\n');
+  });
+
+  it.each(['A', 'a', 'I', 'i'])('uses decimal fallback for non-positive %s markers', (type) => {
+    const { text } = buildTextMapping(bodyFromHtml(`<ol type="${type}" start="0"><li>Zero</li></ol>`));
+    expect(text).toBe('0. Zero\n');
+  });
+
+  it('uses decimal fallback for roman numbers above the supported range', () => {
+    const { text } = buildTextMapping(bodyFromHtml('<ol type="I" start="4000"><li>Large</li></ol>'));
+    expect(text).toBe('4000. Large\n');
+  });
+
   it('starts a block at a row that follows a cell, where a separator already stands', () => {
     // A `<tr>` opening straight after a `</td>` finds the cell's own newline
     // already there. Skipping the boundary along with the newline meant no table

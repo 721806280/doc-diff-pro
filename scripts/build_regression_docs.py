@@ -72,7 +72,7 @@ def png_hash_collision(revised):
             + png_chunk(b'tEXt', b'Case\0' + f'{nonce:08x}'.encode('ascii')) + png_chunk(b'IEND', b''))
 
 
-def write_docx(path, body, images=None, chart=None, word_prefix='w', header=None, hyperlinks=None, image_extension='png'):
+def write_docx(path, body, images=None, chart=None, word_prefix='w', header=None, hyperlinks=None, image_extension='png', numbering=None):
     if image_extension not in ('png', 'svg'):
         raise ValueError('Regression images must be PNG or SVG.')
     images = images or {}
@@ -93,6 +93,10 @@ def write_docx(path, body, images=None, chart=None, word_prefix='w', header=None
         relationships.append(f'<Relationship Id="chart" Type="{R}/chart" Target="charts/chart1.xml"/>')
         content_types.append('<Override PartName="/word/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>')
         parts['word/charts/chart1.xml'] = chart
+    if numbering is not None:
+        relationships.append(f'<Relationship Id="numbering" Type="{R}/numbering" Target="numbering.xml"/>')
+        content_types.append('<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>')
+        parts['word/numbering.xml'] = numbering
     parts.update({
         '[Content_Types].xml': '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
@@ -222,6 +226,12 @@ def build_regressions():
                    + properties + '<w:t>2</w:t></w:r></w:p>')
         write_docx(target / f'line-break-{suffix}.docx', '<w:p><w:r><w:t>A</w:t>'
                    + ('' if revised else '<w:br/>') + '<w:t>B</w:t></w:r></w:p>')
+        list_body = ('<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+                     '<w:r><w:t>付款条款</w:t></w:r></w:p>')
+        numbering = (f'<w:numbering xmlns:w="{W}"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0">'
+                     f'<w:start w:val="{1 if revised else 0}"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>'
+                     '</w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>')
+        write_docx(target / f'list-start-{suffix}.docx', list_body, numbering=numbering)
         first = paragraph('第1条：乙方须按期履约。')
         second = paragraph('第2条：甲方须按期付款。')
         write_docx(target / f'image-moved-{suffix}.docx',

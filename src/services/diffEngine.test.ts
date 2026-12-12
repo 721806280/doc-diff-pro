@@ -16,6 +16,17 @@ const DEFAULT_OPTIONS: CompareOptions = {
 };
 
 describe('compareDocuments', () => {
+  it('detects a list start changing from zero to one with identical item text', async () => {
+    const result = await compareDocuments(
+      '<ol start="0"><li>付款条款</li></ol>',
+      '<ol start="1"><li>付款条款</li></ol>',
+      DEFAULT_OPTIONS
+    );
+    expect(result.summary).toMatchObject({ total: 1, modified: 1 });
+    expect(result.originalHtml).toContain('>0<');
+    expect(result.revisedHtml).toContain('>1<');
+  });
+
   it.each([
     [
       'link target',

@@ -117,6 +117,15 @@ test('reviews a link target change with identical display text', async ({ page }
   await expect(page.locator('.diff-progress')).toHaveAttribute('aria-valuemax', '1');
 });
 
+test('reviews a list start changing from zero to one with identical item text', async ({ page }) => {
+  const [original, revised] = await compareFixture(page, 'list-start');
+  await expect(original.locator('li')).toHaveText('0. 付款条款');
+  await expect(revised.locator('li')).toHaveText('1. 付款条款');
+  await expect(original.locator('del')).toHaveText('0');
+  await expect(revised.locator('ins')).toHaveText('1');
+  await expect(page.locator('.diff-progress')).toHaveAttribute('aria-valuemax', '1');
+});
+
 test('reviews the conversion from normal text to superscript', async ({ page }) => {
   const [original, revised] = await compareFixture(page, 'superscript');
   await expect(original.locator('del[data-diff-semantic]')).toHaveText('2');

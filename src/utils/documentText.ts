@@ -1,4 +1,5 @@
 import { GENERATED_DOCUMENT_TEXT_ATTRIBUTE } from './textDiffCore';
+import { ensureOrderedListMarker } from './orderedList';
 
 /**
  * Where each character of the extracted text came from.
@@ -231,7 +232,7 @@ export function buildTextMapping(rootDom: HTMLElement): TextMapping {
 
     if (isBlock) openBlock(isBoundary);
 
-    ensureSyntheticListMarkerElement(element, orderedListCounters);
+    ensureOrderedListMarker(element, orderedListCounters);
     if (isCell) cellDepth++;
     if (isListItem) listItemDepth++;
     Array.from(element.childNodes).forEach(walk);
@@ -417,108 +418,6 @@ function narrowVariantOf(text: string, index: number): string | null {
   const ch = text[index];
   const narrowed = normalizePunctuationVariant(ch);
   return narrowed === ch ? null : narrowed;
-}
-
-function ensureSyntheticListMarkerElement(
-  element: HTMLElement,
-  orderedListCounters: WeakMap<HTMLElement, number>
-): void {
-  if (element.tagName.toUpperCase() !== 'LI') return;
-
-  const parent = element.parentElement;
-  if (!parent || parent.tagName.toUpperCase() !== 'OL') return;
-
-  const itemValue = takeOrderedListItemValue(element, parent, orderedListCounters);
-  if (hasDirectListNumberElement(element)) return;
-
-  const marker = element.ownerDocument.createElement('span');
-  marker.className = 'mammoth-list-number';
-  marker.dataset.ddvSyntheticListNumber = 'true';
-  marker.textContent = `${formatOrderedListMarker(itemValue, parent)} `;
-
-  element.style.listStyleType = 'none';
-  element.insertBefore(marker, element.firstChild);
-}
-
-function hasDirectListNumberElement(element: HTMLElement): boolean {
-  return Array.from(element.children).some(
-    (child) =>
-      child instanceof HTMLElement &&
-      (child.dataset.mammothListNumber === 'true' || child.dataset.ddvSyntheticListNumber === 'true')
-  );
-}
-
-function takeOrderedListItemValue(
-  element: HTMLElement,
-  parent: HTMLElement,
-  orderedListCounters: WeakMap<HTMLElement, number>
-): number {
-  const explicitValue = Number(element.getAttribute('value'));
-  const nextValue = orderedListCounters.get(parent) ?? getOrderedListStart(parent);
-  const currentValue = Number.isFinite(explicitValue) && explicitValue > 0 ? explicitValue : nextValue;
-
-  orderedListCounters.set(parent, currentValue + 1);
-  return currentValue;
-}
-
-function getOrderedListStart(parent: HTMLElement): number {
-  const start = Number(parent.getAttribute('start'));
-  return Number.isFinite(start) && start > 0 ? start : 1;
-}
-
-function formatOrderedListMarker(value: number, parent: HTMLElement): string {
-  switch (parent.getAttribute('type')) {
-    case 'A':
-      return `${formatAlphaListMarker(value).toUpperCase()}.`;
-    case 'a':
-      return `${formatAlphaListMarker(value)}.`;
-    case 'I':
-      return `${formatRomanListMarker(value).toUpperCase()}.`;
-    case 'i':
-      return `${formatRomanListMarker(value)}.`;
-    default:
-      return `${value}.`;
-  }
-}
-
-function formatAlphaListMarker(value: number): string {
-  let current = Math.max(1, value);
-  let marker = '';
-
-  while (current > 0) {
-    current -= 1;
-    marker = String.fromCharCode(97 + (current % 26)) + marker;
-    current = Math.floor(current / 26);
-  }
-  return marker;
-}
-
-function formatRomanListMarker(value: number): string {
-  const pairs: Array<[number, string]> = [
-    [1000, 'm'],
-    [900, 'cm'],
-    [500, 'd'],
-    [400, 'cd'],
-    [100, 'c'],
-    [90, 'xc'],
-    [50, 'l'],
-    [40, 'xl'],
-    [10, 'x'],
-    [9, 'ix'],
-    [5, 'v'],
-    [4, 'iv'],
-    [1, 'i']
-  ];
-  let current = Math.max(1, Math.min(value, 3999));
-  let marker = '';
-
-  for (const [amount, roman] of pairs) {
-    while (current >= amount) {
-      marker += roman;
-      current -= amount;
-    }
-  }
-  return marker;
 }
 
 function isInlineWhitespace(ch: string | undefined): boolean {

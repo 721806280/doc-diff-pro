@@ -189,6 +189,58 @@ describe('externalDocumentApi', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it('defers subscriptions created inside a callback to the next event', () => {
+    const host = createExternalDocumentApi(vi.fn(), () => idleState);
+    const uninstall = host.install();
+    const api = window.DocDiffPro!;
+    let off: () => void;
+    const handler = vi.fn(() => {
+      off();
+      // Bound the old implementation so the regression test cannot hang.
+      if (handler.mock.calls.length === 1) off = api.on('cleared', handler);
+    });
+    off = api.on('cleared', handler);
+    host.emit('cleared', {});
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    host.emit('cleared', {});
+    expect(handler).toHaveBeenCalledTimes(2);
+    uninstall();
+  });
+
+  it('honors unsubscribe during delivery and isolates sync and async callback failures', async () => {
+    const host = createExternalDocumentApi(vi.fn(), () => idleState);
+    const uninstall = host.install();
+    const api = window.DocDiffPro!;
+    api.on('cleared', () => {
+      remove();
+      throw new Error('Synchronous integration failure');
+    });
+    const removed = vi.fn();
+    const remove = api.on('cleared', removed);
+    api.on('cleared', vi.fn().mockRejectedValue(new Error('Asynchronous integration failure')));
+    const following = vi.fn();
+    api.on('cleared', following);
+    host.emit('cleared', {});
+    await Promise.resolve();
+
+    expect(removed).not.toHaveBeenCalled();
+    expect(following).toHaveBeenCalledExactlyOnceWith({});
+    uninstall();
+  });
+
+  it('stops delivery when a callback uninstalls the API', () => {
+    const host = createExternalDocumentApi(vi.fn(), () => idleState);
+    const uninstall = host.install();
+    const api = window.DocDiffPro!;
+    api.on('cleared', uninstall);
+    const following = vi.fn();
+    api.on('cleared', following);
+    host.emit('cleared', {});
+
+    expect(following).not.toHaveBeenCalled();
+  });
+
   it('does not emit before install', () => {
     const host = createExternalDocumentApi(vi.fn(), () => idleState);
     const ready = vi.fn();

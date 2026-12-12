@@ -426,6 +426,18 @@ describe('scanDocxParts', () => {
     expect(report.nativeGraphics).toBe(2);
   });
 
+  it('ignores end-record signatures embedded in a ZIP comment', async () => {
+    const original = zip(documentWith(CHART_DRAWING));
+    const archive = new Uint8Array(original.byteLength + 30);
+    archive.set(new Uint8Array(original));
+    const view = new DataView(archive.buffer);
+    view.setUint16(original.byteLength - 2, 30, true);
+    // This is comment data, not another end record, despite its magic bytes.
+    view.setUint32(original.byteLength, 0x06054b50, true);
+
+    expect((await scanDocxParts(archive.buffer)).graphics.nativeGraphics).toBe(1);
+  });
+
   it('skips a part stored with a compression method it does not implement', async () => {
     // Neither stored nor deflated. Legal in a zip, never produced by Word, and no
     // reason to fail a comparison over.

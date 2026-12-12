@@ -91,9 +91,13 @@ export function createExternalDocumentApi(
     if (!installed) return;
     const set = listeners.get(event);
     if (!set) return;
-    for (const handler of set) {
+    // A callback may unsubscribe and register itself again. Iterating the live
+    // Set would visit its new entry in the same emission, potentially forever.
+    for (const handler of [...set]) {
+      if (!installed || listeners.get(event) !== set) break;
+      if (!set.has(handler)) continue;
       try {
-        handler(payload);
+        void Promise.resolve(handler(payload)).catch(() => undefined);
       } catch {
         // An integrator handler throwing must not break the app.
       }

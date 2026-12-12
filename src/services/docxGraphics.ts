@@ -277,7 +277,11 @@ function listEntries(archive: ArrayBuffer): ZipEntry[] {
 function findEndRecord(view: DataView): number {
   const earliest = Math.max(0, view.byteLength - MAX_END_RECORD_SEARCH);
   for (let offset = view.byteLength - 22; offset >= earliest; offset--) {
-    if (view.getUint32(offset, true) === END_OF_CENTRAL_DIRECTORY) return offset;
+    if (
+      view.getUint32(offset, true) === END_OF_CENTRAL_DIRECTORY &&
+      offset + 22 + view.getUint16(offset + 20, true) === view.byteLength
+    )
+      return offset;
   }
 
   return -1;

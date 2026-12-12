@@ -92,4 +92,10 @@ describe('longestCommonSubsequenceLength', () => {
     const right = `${'a'.repeat(3999)}b`;
     expect(longestCommonSubsequenceLength(left, right)).toBe(3999);
   });
+
+  it('matches a long lightly edited cell while keeping an exact subsequence in its middle', () => {
+    const prefix = '合同'.repeat(10_000);
+    const suffix = '付款'.repeat(10_000);
+    expect(longestCommonSubsequenceLength(`${prefix}abc${suffix}`, `${prefix}acb${suffix}`)).toBe(40_002);
+  });
 });
