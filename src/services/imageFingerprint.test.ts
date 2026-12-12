@@ -119,6 +119,34 @@ describe('fingerprintDocumentImages', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['reading', 'hashing', 'decoding'] as const)(
+    'cancels without waiting for pending image %s',
+    async (phase) => {
+      stubDecoder();
+      const controller = new AbortController();
+      const image = entry('pending', pngOf(32, 32));
+      let finish!: (value: unknown) => void;
+      const task = new Promise<unknown>((resolve) => {
+        finish = resolve;
+      });
+      const operation = vi.fn().mockReturnValue(task);
+      if (phase === 'reading') vi.spyOn(image.blob, 'arrayBuffer').mockImplementation(operation);
+      if (phase === 'hashing') vi.stubGlobal('crypto', { subtle: { digest: operation } });
+      if (phase === 'decoding') vi.stubGlobal('createImageBitmap', operation);
+      const pending = fingerprintDocumentImages([image], controller.signal);
+      const rejected = expect(pending).rejects.toThrow('Comparison superseded');
+      await vi.waitFor(() => expect(operation).toHaveBeenCalled());
+      controller.abort();
+      await rejected;
+
+      const close = vi.fn();
+      finish(phase === 'decoding' ? { width: 8, height: 8, close } : pngOf(32, 32).buffer);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(close).toHaveBeenCalledTimes(phase === 'decoding' ? 1 : 0);
+    }
+  );
+
   it('hashes every image and reads its dimensions from the container header', async () => {
     const table = await fingerprintDocumentImages([entry('blob:a', pngOf(1024, 768))]);
     const descriptor = table.get('blob:a');
@@ -222,10 +250,17 @@ describe('fingerprintDocumentImages', () => {
 
   it('closes every decoded surface it opens', async () => {
     const closed: number[] = [];
+    const canvases: Array<{ width: number; height: number }> = [];
     vi.stubGlobal('createImageBitmap', () => Promise.resolve({ width: 8, height: 8, close: () => closed.push(1) }));
     vi.stubGlobal(
       'OffscreenCanvas',
       class {
+        constructor(
+          public width: number,
+          public height: number
+        ) {
+          canvases.push(this);
+        }
         getContext() {
           // A context this browser will not give up is an ordinary outcome, and
           // the surface still has to be released.
@@ -237,6 +272,17 @@ describe('fingerprintDocumentImages', () => {
     await fingerprintDocumentImages([entry('blob:a', pngOf(32, 32)), entry('blob:b', pngOf(32, 32, 1))]);
 
     expect(closed).toHaveLength(2);
+    expect(canvases).toEqual([
+      { width: 0, height: 0 },
+      { width: 0, height: 0 }
+    ]);
+  });
+
+  it('keeps a source-read failure distinct from cancellation', async () => {
+    const image = entry('broken', pngOf(32, 32));
+    const failure = new Error('Could not read image bytes');
+    vi.spyOn(image.blob, 'arrayBuffer').mockRejectedValue(failure);
+    await expect(fingerprintDocumentImages([image], new AbortController().signal)).rejects.toBe(failure);
   });
 
   it('still tells images apart where Web Crypto is unavailable', async () => {

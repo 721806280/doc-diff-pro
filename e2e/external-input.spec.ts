@@ -14,7 +14,66 @@ type ProbeWindow = Window & {
     errors: number;
     results: Array<string | undefined>;
   };
+  imageDecodeProbe?: {
+    started: number;
+    closed: number;
+    release: Array<() => void>;
+    outcome?: string;
+  };
 };
+
+test('settles a cancelled image import before its decoder finishes and closes its late bitmap', async ({ page }) => {
+  const baseline = await readFile('e2e/fixtures/unrelated-table-image-original.docx');
+  await page.addInitScript(() => {
+    window.__DOC_DIFF_CONFIG__ = { documentInput: 'external', locale: 'zh-CN' };
+    const probe: NonNullable<ProbeWindow['imageDecodeProbe']> = { started: 0, closed: 0, release: [] };
+    (window as ProbeWindow).imageDecodeProbe = probe;
+    const decode = window.createImageBitmap?.bind(window);
+    if (typeof decode !== 'function') return;
+    Object.defineProperty(window, 'createImageBitmap', {
+      configurable: true,
+      value: (source: ImageBitmapSource, options?: ImageBitmapOptions) =>
+        new Promise<ImageBitmap>((resolve, reject) => {
+          probe.started++;
+          probe.release.push(() => {
+            void decode(source, options)
+              .then((bitmap) => {
+                const close = bitmap.close.bind(bitmap);
+                bitmap.close = () => {
+                  probe.closed++;
+                  close();
+                };
+                resolve(bitmap);
+              })
+              .catch(reject);
+          });
+        })
+    });
+  });
+  await page.goto('./');
+  test.skip(
+    await page.evaluate(() => typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function'),
+    'Image decoding requires the browser decoder'
+  );
+  await page.waitForFunction(() => window.DocDiffPro?.ready);
+  await page.evaluate((bytes) => {
+    const probe = (window as ProbeWindow).imageDecodeProbe!;
+    void window.DocDiffPro!.loadDocuments({ baseline: new File([new Uint8Array(bytes)], 'image.docx') }).then(
+      () => {
+        probe.outcome = 'resolved';
+      },
+      (error: Error) => {
+        probe.outcome = error.name;
+      }
+    );
+  }, Array.from(baseline));
+  await expect.poll(() => page.evaluate(() => (window as ProbeWindow).imageDecodeProbe!.started)).toBe(1);
+  await page.locator('.compare-toast').getByRole('button', { name: '取消', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as ProbeWindow).imageDecodeProbe!.outcome)).toBe('AbortError');
+  await page.evaluate(() => (window as ProbeWindow).imageDecodeProbe!.release.forEach((release) => release()));
+  await expect.poll(() => page.evaluate(() => (window as ProbeWindow).imageDecodeProbe!.closed)).toBe(1);
+  await expect(page.locator('.docx-render-content')).toHaveCount(0);
+});
 
 for (const filename of ['invalid.pdf', 'corrupt.docx']) {
   test(`reports an external import failure through rejection, event and current state (${filename})`, async ({

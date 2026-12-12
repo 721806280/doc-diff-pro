@@ -72,6 +72,20 @@ def png_hash_collision(revised):
             + png_chunk(b'tEXt', b'Case\0' + f'{nonce:08x}'.encode('ascii')) + png_chunk(b'IEND', b''))
 
 
+def png_side_bar(revised):
+    """Same-sized figures with disjoint dark strokes for image pairing tests."""
+    size = 128
+    start = 80 if revised else 16
+    pixels = bytearray()
+    for y in range(size):
+        pixels.append(0)
+        for x in range(size):
+            shade = 0 if start <= x < start + 32 and 16 <= y < 112 else 255
+            pixels.extend((shade, shade, shade))
+    return (b'\x89PNG\r\n\x1a\n' + png_chunk(b'IHDR', pack('!2I5B', size, size, 8, 2, 0, 0, 0))
+            + png_chunk(b'IDAT', zlib.compress(bytes(pixels), 6)) + png_chunk(b'IEND', b''))
+
+
 def write_docx(path, body, images=None, chart=None, word_prefix='w', header=None, hyperlinks=None, image_extension='png', numbering=None):
     if image_extension not in ('png', 'svg'):
         raise ValueError('Regression images must be PNG or SVG.')
@@ -232,6 +246,15 @@ def build_regressions():
                      f'<w:start w:val="{1 if revised else 0}"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>'
                      '</w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>')
         write_docx(target / f'list-start-{suffix}.docx', list_body, numbering=numbering)
+        image_table = table([['图示', 'figure']]).replace(paragraph('figure'), picture(1, 'figure'))
+        write_docx(target / f'unrelated-table-image-{suffix}.docx', image_table,
+                   images={'figure': png_side_bar(revised)})
+        inline_images = ''.join(picture(index, key).removeprefix('<w:p>').removesuffix('</w:p>')
+                                for index, key in enumerate(('first', 'second'), start=1))
+        inline_body = '<w:p><w:r><w:t>' + ('新' if revised else '旧') + '</w:t></w:r>' + inline_images + '</w:p>'
+        inline_picture = png_chart((0.3, 0.55, 0.4, 0.25, 0.5)) if revised else png_chart()
+        write_docx(target / f'inline-image-order-{suffix}.docx', inline_body,
+                   images={'first': inline_picture, 'second': inline_picture})
         first = paragraph('第1条：乙方须按期履约。')
         second = paragraph('第2条：甲方须按期付款。')
         write_docx(target / f'image-moved-{suffix}.docx',

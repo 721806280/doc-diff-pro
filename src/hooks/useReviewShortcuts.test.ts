@@ -92,6 +92,41 @@ describe('useReviewShortcuts', () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
+  it.each(['', 'true', 'plaintext-only'])('ignores shortcuts in a contenteditable="%s" editor', (value) => {
+    const editor = document.createElement('div');
+    editor.setAttribute('contenteditable', value);
+    const text = document.createElement('span');
+    editor.append(text);
+    document.body.append(editor);
+    const view = mountShortcuts();
+    press('i', {}, text);
+    press('ArrowDown', { altKey: true }, text);
+    expect(view.onToggleIgnore).not.toHaveBeenCalled();
+    expect(view.onNext).not.toHaveBeenCalled();
+  });
+
+  it('ignores editing keys inside a shadow-root form control', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const input = document.createElement('input');
+    host.attachShadow({ mode: 'open' }).append(input);
+    const view = mountShortcuts();
+    press('i', { composed: true }, input);
+    expect(view.onToggleIgnore).not.toHaveBeenCalled();
+  });
+
+  it.each(['false', 'invalid'])('resolves contenteditable inheritance for %s', (value) => {
+    const editor = document.createElement('div');
+    editor.setAttribute('contenteditable', 'TRUE');
+    const text = document.createElement('span');
+    text.setAttribute('contenteditable', value);
+    editor.append(text);
+    document.body.append(editor);
+    const view = mountShortcuts();
+    press('i', {}, text);
+    expect(view.onToggleIgnore).toHaveBeenCalledTimes(value === 'false' ? 1 : 0);
+  });
+
   it('ignores shortcuts while a modal dialog is open', () => {
     const dialog = document.createElement('div');
     dialog.setAttribute('aria-modal', 'true');

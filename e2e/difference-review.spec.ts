@@ -119,6 +119,30 @@ test.describe('difference review', () => {
     await expect(progress).not.toHaveAttribute('aria-valuemax', before ?? '');
   });
 
+  for (const mode of ['contenteditable', 'plaintext-only', 'shadow-input']) {
+    test(`keeps editing keys in a same-page ${mode} editor`, async ({ page }) => {
+      await loadSampleComparison(page);
+      await page.evaluate((mode) => {
+        const host = document.createElement('div');
+        host.style.cssText =
+          'position:fixed;left:12px;bottom:12px;width:180px;min-height:32px;background:white;z-index:2000;';
+        const editor = document.createElement(mode === 'shadow-input' ? 'input' : 'div');
+        editor.setAttribute('role', 'textbox');
+        editor.setAttribute('aria-label', 'Host editor');
+        if (mode !== 'shadow-input') editor.setAttribute('contenteditable', mode === 'contenteditable' ? '' : mode);
+        editor.style.cssText = 'min-height:32px;width:180px;';
+        if (mode === 'shadow-input') host.attachShadow({ mode: 'open' }).append(editor);
+        else host.append(editor);
+        document.body.append(host);
+      }, mode);
+      await page.getByRole('textbox', { name: 'Host editor' }).click();
+      await page.keyboard.press('i');
+      await page.keyboard.press('Alt+ArrowDown');
+      await expect(page.locator('.summary-chip.ignored')).toHaveCount(0);
+      await expect(activeDiffPosition(page)).toHaveAttribute('aria-valuenow', '1');
+    });
+  }
+
   test('jumps to a difference from the difference map', async ({ page, isMobile }) => {
     test.skip(isMobile, 'The difference map is hidden below 820px');
     await loadSampleComparison(page);

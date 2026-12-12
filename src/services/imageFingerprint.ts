@@ -5,7 +5,7 @@ import {
   MAX_IMAGE_PIXELS,
   type ImageResourceInfo
 } from '@/utils/imageResourceBudget';
-import { throwIfAborted } from '@/utils/comparisonScheduling';
+import { awaitComparisonTask, throwIfAborted } from '@/utils/comparisonScheduling';
 import {
   createImageVisualDescriptor,
   IMAGE_COLOR_SIZE,
@@ -107,7 +107,7 @@ export async function fingerprintDocumentImages(
 type IdentifiedImage = { id: string; blob: Blob; descriptor: ImageDescriptor };
 
 async function identifyImage(entry: ImageSourceEntry, signal?: AbortSignal): Promise<IdentifiedImage> {
-  const bytes = new Uint8Array(await entry.blob.arrayBuffer());
+  const bytes = new Uint8Array(await awaitComparisonTask(entry.blob.arrayBuffer(), signal));
   throwIfAborted(signal);
   const header = readImageHeader(bytes);
   const resources = entry.blob.type === 'image/svg+xml' ? inspectSvgResources(bytes) : undefined;
@@ -116,7 +116,7 @@ async function identifyImage(entry: ImageSourceEntry, signal?: AbortSignal): Pro
     id: entry.id,
     blob: entry.blob,
     descriptor: {
-      hash: await contentHash(bytes),
+      hash: await contentHash(bytes, signal),
       width: header?.width ?? 0,
       height: header?.height ?? 0,
       byteLength: bytes.byteLength,
@@ -229,7 +229,7 @@ async function decodeWithinBudget(
       const group = admitted[index];
       if (!group) continue;
 
-      const sample = await sampleImageBlob(group.blob);
+      const sample = await sampleImageBlob(group.blob, signal);
       throwIfAborted(signal);
       if (sample) group.descriptor.visual = createImageVisualDescriptor(sample);
     }
@@ -251,17 +251,28 @@ function canDecodeImages(): boolean {
  * browser does not implement. Losing the visual columns for one image is worth
  * far less than failing the comparison it belongs to.
  */
-async function sampleImageBlob(blob: Blob): Promise<ImageSample | null> {
+async function sampleImageBlob(blob: Blob, signal?: AbortSignal): Promise<ImageSample | null> {
   let bitmap: ImageBitmap | null = null;
+  let canvas: OffscreenCanvas | undefined;
 
   try {
-    bitmap = await createImageBitmap(blob, {
+    const decoding = createImageBitmap(blob, {
       resizeWidth: DECODE_SIZE,
       resizeHeight: DECODE_SIZE,
       resizeQuality: 'medium'
+    }).then((decoded) => {
+      // The browser may finish after we stopped waiting. That late surface
+      // still needs an owner to close it, without opening a sampling canvas.
+      if (signal?.aborted) {
+        decoded.close();
+        throwIfAborted(signal);
+      }
+      return decoded;
     });
+    bitmap = await awaitComparisonTask(decoding, signal);
+    throwIfAborted(signal);
 
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) return null;
 
@@ -275,11 +286,13 @@ async function sampleImageBlob(blob: Blob): Promise<ImageSample | null> {
     const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
     return sampleFromPixels(data, bitmap.width, bitmap.height);
   } catch {
+    throwIfAborted(signal);
     return null;
   } finally {
     // Explicitly, and not left to the collector: a decoded surface is megabytes
     // and the collector has no idea how much is riding on this handle.
     bitmap?.close();
+    if (canvas) canvas.width = canvas.height = 0;
   }
 }
 
@@ -344,15 +357,27 @@ export function sampleFromPixels(pixels: Uint8ClampedArray, width: number, heigh
  * images and hide their differences. Load the software implementation only
  * when Web Crypto is unavailable or refuses the operation.
  */
-async function contentHash(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+async function contentHash(bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<string> {
   let digest: ArrayBuffer | undefined;
   try {
-    digest = await globalThis.crypto?.subtle?.digest('SHA-256', bytes);
+    const hashing = globalThis.crypto?.subtle?.digest('SHA-256', bytes);
+    if (hashing !== undefined) digest = await awaitComparisonTask(hashing, signal);
   } catch {
+    throwIfAborted(signal);
     // An exposed API can still reject a digest. The software path must produce
     // the same identity so this cannot turn a readable image into a parse error.
   }
 
-  const hash = digest ? new Uint8Array(digest) : (await import('@noble/hashes/sha2.js')).sha256(bytes);
+  throwIfAborted(signal);
+  let hash: Uint8Array;
+  if (digest) hash = new Uint8Array(digest);
+  else {
+    const sha256 = await awaitComparisonTask(
+      import('@noble/hashes/sha2.js').then(({ sha256 }) => sha256),
+      signal
+    );
+    throwIfAborted(signal);
+    hash = sha256(bytes);
+  }
   return Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

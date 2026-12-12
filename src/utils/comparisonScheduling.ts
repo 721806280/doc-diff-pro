@@ -8,6 +8,8 @@
  * will read.
  */
 
+import { awaitWithAbort } from './awaitWithAbort';
+
 /** Raised when a comparison is stopped because a newer one replaced it. */
 export class ComparisonAbortedError extends Error {
   constructor() {
@@ -20,6 +22,17 @@ type SchedulerWithYield = { yield?: () => Promise<void> };
 
 export function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new ComparisonAbortedError();
+}
+
+/** Stop waiting for an uncancellable browser API while preserving our cancellation error. */
+export async function awaitComparisonTask<T>(operation: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return operation;
+  try {
+    return await awaitWithAbort(operation, signal);
+  } catch (error) {
+    throwIfAborted(signal);
+    throw error;
+  }
 }
 
 export async function yieldToBrowser(signal?: AbortSignal): Promise<void> {

@@ -63,6 +63,45 @@ describe('diffGroupStructure', () => {
     expect(insertedId).not.toBe(originalMovedId);
   });
 
+  it('keeps unrelated same-sized table images in separate groups', () => {
+    const original = bodyFromHtml(
+      '<table><tr><td>图示</td><td><del data-diff-id="image-1" data-diff-image="Image 400×400">' +
+        '<img data-ddv-image-id="a" data-ddv-image-pair="image-pair-1" data-ddv-image-change="deleted"></del></td></tr></table>'
+    );
+    const revised = bodyFromHtml(
+      '<table><tr><td>图示</td><td><ins data-diff-id="image-2" data-diff-image="Image 400×400">' +
+        '<img data-ddv-image-id="b" data-ddv-image-pair="image-pair-2" data-ddv-image-change="inserted"></ins></td></tr></table>'
+    );
+
+    expect(refineDiffGroups(original, revised)).toEqual({ total: 2, inserted: 1, deleted: 1, modified: 0 });
+    expect(original.querySelector('del')?.dataset.diffId).not.toBe(revised.querySelector('ins')?.dataset.diffId);
+  });
+
+  it('numbers inline text and image changes in their order within one paragraph', () => {
+    const original = bodyFromHtml(
+      '<p><del data-diff-id="diff-1">旧</del>' +
+        '<del data-diff-id="image-1" data-diff-image="Image"><img alt="first"></del>' +
+        '<del data-diff-id="image-2" data-diff-image="Image"><img alt="second"></del></p>'
+    );
+    const revised = bodyFromHtml(
+      '<p><ins data-diff-id="diff-1">新</ins>' +
+        '<ins data-diff-id="image-1" data-diff-image="Image"><img alt="first"></ins>' +
+        '<ins data-diff-id="image-2" data-diff-image="Image"><img alt="second"></ins></p>'
+    );
+
+    expect(refineDiffGroups(original, revised)).toEqual({ total: 3, modified: 3, inserted: 0, deleted: 0 });
+    expect(Array.from(original.querySelectorAll('del'), (element) => element.dataset.diffId)).toEqual([
+      'diff-1',
+      'diff-2',
+      'diff-3'
+    ]);
+    expect(Array.from(revised.querySelectorAll('ins'), (element) => element.dataset.diffId)).toEqual([
+      'diff-1',
+      'diff-2',
+      'diff-3'
+    ]);
+  });
+
   it('keeps a normal edit paired when a preceding table row shifts its index', () => {
     const original = bodyFromHtml('<table><tr><td><del data-diff-id="diff-1">旧</del></td></tr></table>');
     const revised = bodyFromHtml(

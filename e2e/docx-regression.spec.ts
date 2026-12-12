@@ -126,6 +126,34 @@ test('reviews a list start changing from zero to one with identical item text', 
   await expect(page.locator('.diff-progress')).toHaveAttribute('aria-valuemax', '1');
 });
 
+test('keeps unrelated same-sized table images in separate review groups', async ({ page }) => {
+  await page.goto('./');
+  test.skip(
+    await page.evaluate(() => typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function'),
+    'Visual image pairing requires the browser decoder'
+  );
+  const [original, revised] = await compareFixture(page, 'unrelated-table-image');
+  await expect(original.locator('img')).toHaveAttribute('data-ddv-image-change', 'deleted');
+  await expect(revised.locator('img')).toHaveAttribute('data-ddv-image-change', 'inserted');
+  const originalId = await original.locator('del').getAttribute('data-diff-id');
+  expect(await revised.locator('ins').getAttribute('data-diff-id')).not.toBe(originalId);
+  await expect(page.locator('.diff-progress')).toHaveAttribute('aria-valuemax', '2');
+});
+
+test('orders text and image differences within a single paragraph', async ({ page }) => {
+  const [original, revised] = await compareFixture(page, 'inline-image-order');
+  for (const pane of [original, revised]) {
+    expect(
+      await pane
+        .locator('[data-diff-id]')
+        .evaluateAll((changes) => changes.map((change) => change.getAttribute('data-diff-id')))
+    ).toEqual(['diff-1', 'diff-2', 'diff-3']);
+  }
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(page.locator('.diff-progress')).toHaveAttribute('aria-valuenow', '2');
+  await expect(page.locator('.focus-diff img').first()).toHaveAttribute('data-ddv-image-id', 'figure-0');
+});
+
 test('reviews the conversion from normal text to superscript', async ({ page }) => {
   const [original, revised] = await compareFixture(page, 'superscript');
   await expect(original.locator('del[data-diff-semantic]')).toHaveText('2');

@@ -347,69 +347,50 @@ function mergeMovedTableGroups(
 ): void {
   const originalGroups = collectDiffElements(originalRoot);
   const revisedGroups = collectDiffElements(revisedRoot);
-  const originalCandidateCounts = new Map<string, number>();
-  const revisedCandidates = new Map<string, Array<{ id: string; elements: HTMLElement[]; scope: DiffScope }>>();
-
-  originalGroups.forEach((elements, id) => {
-    const first = elements[0];
-    if (revisedGroups.has(id) || !first) return;
-    const scope = resolveScope(first, originalIndex);
-    if (scope.kind !== 'table' || scope.rowIndex === undefined) return;
-    const key = `${scope.tableId}\u0000${normalizedGroupText(elements)}`;
-    originalCandidateCounts.set(key, (originalCandidateCounts.get(key) ?? 0) + 1);
-  });
-
-  revisedGroups.forEach((elements, id) => {
-    const first = elements[0];
-    if (originalGroups.has(id) || !first) return;
-    const scope = resolveScope(first, revisedIndex);
-    if (scope.kind !== 'table' || scope.rowIndex === undefined) return;
-    const key = `${scope.tableId}\u0000${normalizedGroupText(elements)}`;
-    const candidates = revisedCandidates.get(key) ?? [];
-    candidates.push({ id, elements, scope });
-    revisedCandidates.set(key, candidates);
-  });
-
-  const usedRevisedIds = new Set<string>();
-  originalGroups.forEach((elements, id) => {
-    const first = elements[0];
-    if (revisedGroups.has(id) || !first) return;
-    const scope = resolveScope(first, originalIndex);
-    if (scope.kind !== 'table' || scope.rowIndex === undefined) return;
-
-    const key = `${scope.tableId}\u0000${normalizedGroupText(elements)}`;
-    if (originalCandidateCounts.get(key) !== 1) return;
-    const rowIndex = scope.rowIndex;
-    const candidates = (revisedCandidates.get(key) ?? []).filter(
-      (candidate) =>
-        !usedRevisedIds.has(candidate.id) &&
-        candidate.scope.rowIndex !== undefined &&
-        Math.abs(candidate.scope.rowIndex - rowIndex) <= MAX_SCOPE_DISTANCE
+  const originalCandidates = tableTextMoveCandidates(originalGroups, revisedGroups, originalIndex);
+  const revisedCandidates = tableTextMoveCandidates(revisedGroups, originalGroups, revisedIndex);
+  for (const [key, original] of originalCandidates) {
+    if (original.length !== 1) continue;
+    const source = original[0]!;
+    const matches = (revisedCandidates.get(key) ?? []).filter(
+      (candidate) => Math.abs(candidate.rowIndex - source.rowIndex) <= MAX_SCOPE_DISTANCE
     );
-    const match = candidates.length === 1 ? candidates[0] : undefined;
-    if (!match) return;
-
-    match.elements.forEach((element) => {
-      element.dataset.diffId = id;
-    });
-    usedRevisedIds.add(match.id);
-  });
+    if (matches.length !== 1) continue;
+    for (const element of matches[0]!.elements) element.dataset.diffId = source.id;
+  }
 }
 
-/**
- * What identifies a difference group when looking for the same one on the other
- * side of the document.
- *
- * Image groups have no text at all, so they are identified by the label the
- * image markup left behind instead. Without that every image group in a table
- * would produce the same key and they could only be told apart by never being
- * unique enough to pair.
- */
-function normalizedGroupText(elements: HTMLElement[]): string {
-  const text = normalizeStructureText(elements.map((element) => element.textContent ?? '').join(''));
-  if (text) return text;
+type TableTextMoveCandidate = { id: string; elements: HTMLElement[]; rowIndex: number };
 
-  return elements.map((element) => element.getAttribute(IMAGE_DIFF_ATTRIBUTE) ?? '').join('\u0000');
+/** Figure and semantic identities are already resolved by their own passes. */
+function tableTextMoveCandidates(
+  groups: Map<string, HTMLElement[]>,
+  peers: Map<string, HTMLElement[]>,
+  index: StructureIndex
+): Map<string, TableTextMoveCandidate[]> {
+  const candidates = new Map<string, TableTextMoveCandidate[]>();
+  for (const [id, elements] of groups) {
+    const first = elements[0];
+    if (!first || peers.has(id)) continue;
+    if (
+      elements.some(
+        (element) =>
+          element.hasAttribute(IMAGE_DIFF_ATTRIBUTE) ||
+          element.hasAttribute(SEMANTIC_DIFF_ATTRIBUTE) ||
+          element.querySelector('img, math, [data-diff-semantic]')
+      )
+    )
+      continue;
+    const scope = resolveScope(first, index);
+    if (scope.kind !== 'table' || scope.rowIndex === undefined) continue;
+    const text = normalizeStructureText(elements.map((element) => element.textContent ?? '').join(''));
+    if (!text) continue;
+    const key = `${scope.tableId}\u0000${text}`;
+    const matches = candidates.get(key) ?? [];
+    matches.push({ id, elements, rowIndex: scope.rowIndex });
+    candidates.set(key, matches);
+  }
+  return candidates;
 }
 
 function repairTableRowDiffMarkup(alignment: TableAlignmentEntry[], options: DiffGroupRefinementOptions): void {
@@ -728,8 +709,7 @@ function renumberDiffGroups(
   const revisedGroups = collectDiffElements(revisedRoot);
   const ids = [...new Set([...originalGroups.keys(), ...revisedGroups.keys()])];
 
-  // Resolving a group's document order walks the DOM (`closest`), so compute it
-  // once per id rather than twice on every comparison the sort makes.
+  // Cache each group's position so sorting reads only numbers.
   const orderById = new Map(
     ids.map((id) => [id, normalizedGroupOrder(id, originalGroups, revisedGroups, originalIndex, revisedIndex)])
   );
@@ -758,8 +738,10 @@ function normalizedGroupOrder(
   const positions: number[] = [];
   const original = originalGroups.get(id)?.[0];
   const revised = revisedGroups.get(id)?.[0];
-  if (original) positions.push(resolveScope(original, originalIndex).order / originalIndex.elementCount);
-  if (revised) positions.push(resolveScope(revised, revisedIndex).order / revisedIndex.elementCount);
+  // A paragraph or row can contain several changes. Its scope order alone
+  // cannot distinguish them, so use the first marked element's actual order.
+  if (original) positions.push((originalIndex.elementOrder.get(original) ?? 0) / originalIndex.elementCount);
+  if (revised) positions.push((revisedIndex.elementOrder.get(revised) ?? 0) / revisedIndex.elementCount);
   return positions.length > 0
     ? positions.reduce((total, position) => total + position, 0) / positions.length
     : Number.MAX_SAFE_INTEGER;
