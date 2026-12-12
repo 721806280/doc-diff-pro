@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComparisonPdfInput } from '@/services/comparisonPdf';
+import { useI18n } from '@/i18n';
 import { awaitWithAbort } from '@/utils/awaitWithAbort';
+import { createComparisonPdfFileName } from '@/utils/comparisonPdfFileName';
 
-function downloadPdf(pdf: Blob, original: string): void {
-  const stem = Array.from(
-    original
-      .replace(/\.docx$/i, '')
-      .replace(/[\\/:*?"<>|]+/g, '-')
-      .trim()
-  )
-    .slice(0, 60)
-    .join('');
+function downloadPdf(pdf: Blob, fileName: string): void {
   const url = URL.createObjectURL(pdf);
   const link = document.createElement('a');
   link.href = url;
-  link.download = stem ? `${stem}-comparison.pdf` : 'comparison.pdf';
+  link.download = fileName;
   document.body.append(link);
   try {
     link.click();
@@ -26,6 +20,8 @@ function downloadPdf(pdf: Blob, original: string): void {
 }
 
 export function useComparisonExport() {
+  const { messages } = useI18n();
+  const fileNameLabel = messages.diffNavigator.exportPdfFileName;
   const requestRef = useRef<AbortController | null>(null);
   const [preparing, setPreparing] = useState(false);
   const cancelExport = useCallback(() => {
@@ -35,37 +31,41 @@ export function useComparisonExport() {
   }, []);
   useEffect(() => () => requestRef.current?.abort(), []);
 
-  const exportPdf = useCallback((input: ComparisonPdfInput, onError: () => void) => {
-    if (requestRef.current) return;
-    const snapshotPane = (pane: ComparisonPdfInput['panes'][number]) => ({
-      ...pane,
-      content: (pane.content?.cloneNode(true) as HTMLElement | undefined) ?? null
-    });
-    const snapshot: ComparisonPdfInput = {
-      ...input,
-      panes: [snapshotPane(input.panes[0]), snapshotPane(input.panes[1])]
-    };
-    const request = new AbortController();
-    requestRef.current = request;
-    setPreparing(true);
+  const exportPdf = useCallback(
+    (input: ComparisonPdfInput, onError: () => void) => {
+      if (requestRef.current) return;
+      const fileName = createComparisonPdfFileName(input.panes[0].name, input.panes[1].name, fileNameLabel);
+      const snapshotPane = (pane: ComparisonPdfInput['panes'][number]) => ({
+        ...pane,
+        content: (pane.content?.cloneNode(true) as HTMLElement | undefined) ?? null
+      });
+      const snapshot: ComparisonPdfInput = {
+        ...input,
+        panes: [snapshotPane(input.panes[0]), snapshotPane(input.panes[1])]
+      };
+      const request = new AbortController();
+      requestRef.current = request;
+      setPreparing(true);
 
-    void (async () => {
-      try {
-        const { createComparisonPdf } = await awaitWithAbort(import('@/services/comparisonPdf'), request.signal);
-        request.signal.throwIfAborted();
-        const pdf = await awaitWithAbort(createComparisonPdf(snapshot, request.signal), request.signal);
-        request.signal.throwIfAborted();
-        downloadPdf(pdf, snapshot.panes[0].name);
-      } catch {
-        if (!request.signal.aborted) onError();
-      } finally {
-        if (requestRef.current === request) {
-          requestRef.current = null;
-          setPreparing(false);
+      void (async () => {
+        try {
+          const { createComparisonPdf } = await awaitWithAbort(import('@/services/comparisonPdf'), request.signal);
+          request.signal.throwIfAborted();
+          const pdf = await awaitWithAbort(createComparisonPdf(snapshot, request.signal), request.signal);
+          request.signal.throwIfAborted();
+          downloadPdf(pdf, fileName);
+        } catch {
+          if (!request.signal.aborted) onError();
+        } finally {
+          if (requestRef.current === request) {
+            requestRef.current = null;
+            setPreparing(false);
+          }
         }
-      }
-    })();
-  }, []);
+      })();
+    },
+    [fileNameLabel]
+  );
 
   return { exportPdf, cancelExport, preparing };
 }

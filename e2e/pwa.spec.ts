@@ -141,7 +141,7 @@ test('reopens with the origin unavailable and compares local files and samples o
   const downloading = samples.waitForEvent('download');
   await samples.getByRole('button', { name: '导出', exact: true }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toBe('示例-基准文档-comparison.pdf');
+  expect(download.suggestedFilename()).toMatch(/^示例-基准文档_vs_示例-修订文档_比对结果_\d{8}-\d{6}-\d{3}\.pdf$/);
   const pdf = await PDFDocument.load(await readFile(await download.path()));
   expect(pdf.getPageCount()).toBeGreaterThan(1);
 });

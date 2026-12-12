@@ -276,7 +276,15 @@ describe('React app workflow', () => {
     expect(input.panes[0].content).not.toBe(original);
     expect(input.panes[0].content.querySelector('table del.ignored-diff')?.textContent).toBe('old');
     expect(input.panes[1].content.querySelector('table ins')?.textContent).toBe('new');
-    expect(filenames).toEqual(['baseline-comparison.pdf']);
+    expect(filenames).toEqual([expect.stringMatching(/^baseline_vs_revised_comparison_\d{8}-\d{6}-\d{3}\.pdf$/)]);
+  });
+
+  it('uses the interface language in the exported file name', async () => {
+    await mountComparedApp();
+    act(() => setLocale('zh-CN'));
+    const { filenames } = mockPdfDownload();
+    await exportComparison();
+    expect(filenames).toEqual([expect.stringMatching(/^baseline_vs_revised_比对结果_\d{8}-\d{6}-\d{3}\.pdf$/)]);
   });
 
   it.each([false, true])('finishes PDF generation with document replacement %s', async (replace) => {

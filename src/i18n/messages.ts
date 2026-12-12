@@ -329,6 +329,7 @@ const en = {
   },
   diffNavigator: {
     exportPdf: 'Export',
+    exportPdfFileName: 'comparison',
     exportPdfHint: 'Download the side-by-side comparison as a PDF.',
     preparingPdf: 'Preparing PDF…',
     exportPdfFailed: 'Could not create the comparison PDF. Try exporting again.',
@@ -766,6 +767,7 @@ const zhCN: I18nMessages = {
   },
   diffNavigator: {
     exportPdf: '导出',
+    exportPdfFileName: '比对结果',
     exportPdfHint: '将双栏比对保存为 PDF',
     preparingPdf: '正在准备 PDF…',
     exportPdfFailed: 'PDF 生成失败，请重试导出。',

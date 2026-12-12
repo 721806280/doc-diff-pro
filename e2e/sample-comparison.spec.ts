@@ -43,7 +43,7 @@ test('downloads the sample comparison directly as a landscape PDF', async ({ pag
   const downloading = page.waitForEvent('download');
   await exportButton.click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toBe('sample-baseline-comparison.pdf');
+  expect(download.suggestedFilename()).toMatch(/^sample-baseline_vs_sample-revised_comparison_\d{8}-\d{6}-\d{3}\.pdf$/);
   const pdf = await PDFDocument.load(await readFile(await download.path()));
   expect(pdf.getPageCount()).toBeGreaterThan(1);
   const [height, width] = PageSizes.A4;
