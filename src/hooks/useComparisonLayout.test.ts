@@ -48,12 +48,16 @@ function mountLayout(overrides: Partial<{ hasComparisonResult: boolean }> = {}) 
   const remeasureResultIndex = vi.fn();
   const onLayoutChange = vi.fn();
 
-  const view = renderHook(
-    (props: { hasComparisonResult: boolean; originalHtml: string; revisedHtml: string }) =>
+  const view = renderHook<
+    ReturnType<typeof useComparisonLayout>,
+    { hasComparisonResult: boolean; originalHtml: string; revisedHtml: string; resultVersion?: number }
+  >(
+    (props: { hasComparisonResult: boolean; originalHtml: string; revisedHtml: string; resultVersion?: number }) =>
       useComparisonLayout({
         paneA,
         paneB,
         hasComparisonResult: props.hasComparisonResult,
+        resultVersion: props.resultVersion ?? 1,
         originalHtml: props.originalHtml,
         revisedHtml: props.revisedHtml,
         rebuildResultIndex,
@@ -64,7 +68,8 @@ function mountLayout(overrides: Partial<{ hasComparisonResult: boolean }> = {}) 
       initialProps: {
         hasComparisonResult: overrides.hasComparisonResult ?? true,
         originalHtml: '<p>a</p>',
-        revisedHtml: '<p>b</p>'
+        revisedHtml: '<p>b</p>',
+        resultVersion: 1
       }
     }
   );
@@ -217,6 +222,19 @@ describe('useComparisonLayout', () => {
 
     expect(observers).toHaveLength(2);
     expect(observers[0]?.disconnected).toBe(true);
+  });
+
+  it('rebuilds an identical result without restarting its resize observer', () => {
+    const view = mountLayout();
+    view.rerender({
+      hasComparisonResult: true,
+      originalHtml: '<p>a</p>',
+      revisedHtml: '<p>b</p>',
+      resultVersion: 2
+    });
+
+    expect(view.rebuildResultIndex).toHaveBeenCalledTimes(2);
+    expect(observers).toHaveLength(1);
   });
 
   it('disconnects observers and drops pending work on unmount', () => {

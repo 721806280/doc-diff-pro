@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComparisonPdfInput } from '@/services/comparisonPdf';
+import { awaitWithAbort } from '@/utils/awaitWithAbort';
 
 function downloadPdf(pdf: Blob, original: string): void {
   const stem = Array.from(
@@ -50,9 +51,9 @@ export function useComparisonExport() {
 
     void (async () => {
       try {
-        const { createComparisonPdf } = await import('@/services/comparisonPdf');
+        const { createComparisonPdf } = await awaitWithAbort(import('@/services/comparisonPdf'), request.signal);
         request.signal.throwIfAborted();
-        const pdf = await createComparisonPdf(snapshot, request.signal);
+        const pdf = await awaitWithAbort(createComparisonPdf(snapshot, request.signal), request.signal);
         request.signal.throwIfAborted();
         downloadPdf(pdf, snapshot.panes[0].name);
       } catch {

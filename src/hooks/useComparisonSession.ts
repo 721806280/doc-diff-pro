@@ -26,6 +26,8 @@ type ComparisonSessionOptions = {
   ready: boolean;
   rules: ComparisonRules;
   setDocuments: Dispatch<SetStateAction<DocumentPair>>;
+  /** Stop work tied to the current markup without discarding its review. */
+  onStart?: () => void;
   onClearReviewState: () => void;
   onResult: (summary: DiffSummary) => void;
   onNotice: (message: string) => void;
@@ -37,6 +39,7 @@ export function useComparisonSession({
   ready,
   rules,
   setDocuments,
+  onStart,
   onClearReviewState,
   onResult,
   onNotice
@@ -76,7 +79,7 @@ export function useComparisonSession({
       setPhase('preparing');
       setCancelled(false);
       setError('');
-      onClearReviewState();
+      onStart?.();
       try {
         // The comparison engine and diff-match-patch behind it are worth a few
         // hundred kilobytes that the landing screen has no use for. By the time
@@ -100,6 +103,9 @@ export function useComparisonSession({
           }
         });
         if (sequence !== compareSequence.current) return;
+        // A failed or cancelled refresh keeps the last committed result,
+        // including ignored changes. Reset its review only on replacement.
+        onClearReviewState();
         setDocuments({
           A: { ...nextDocuments.A, highlightedHtml: result.originalHtml, comparisonComplete: true },
           B: { ...nextDocuments.B, highlightedHtml: result.revisedHtml, comparisonComplete: true }
@@ -124,6 +130,7 @@ export function useComparisonSession({
     [
       i18n,
       onClearReviewState,
+      onStart,
       onNotice,
       rules.diffGranularity,
       rules.filterLayoutNoise,
@@ -174,5 +181,15 @@ export function useComparisonSession({
     void runCompare(documents);
   }, [documents, ready, runCompare, cancelled, error]);
 
-  return { comparing, phase, cancelled, error, summary, runCompare, cancelCompare, clearComparison };
+  return {
+    comparing,
+    phase,
+    cancelled,
+    error,
+    summary,
+    resultVersion: completedResult?.sequence ?? 0,
+    runCompare,
+    cancelCompare,
+    clearComparison
+  };
 }

@@ -4,7 +4,7 @@ import type { DiffChangeKind, DiffSummary, IgnoredDiffItem } from '@/types/diff'
 import { IgnoredDiffModal, LayoutNoiseModal } from '@/components/ReviewModals';
 import type { DocumentPair } from '@/types/document';
 import { getReviewNavigationModifier } from '@/utils/diffReview';
-import { documentCoverage } from '@/utils/documentCoverage';
+import { DIFF_KINDS, formatComparisonSummary } from '@/utils/comparisonSummary';
 
 type DiffNavigatorProps = {
   summary: DiffSummary;
@@ -25,8 +25,6 @@ type DiffNavigatorProps = {
   preparingPdf: boolean;
   onExportPdf: () => void;
 };
-
-const DIFF_KINDS = ['modified', 'inserted', 'deleted'] as const;
 
 /**
  * Memoized because the app re-renders on every scroll frame to place the
@@ -54,24 +52,18 @@ export default memo(function DiffNavigator({
   const { locale, messages: i18n } = useI18n();
   const [ignoredOpen, setIgnoredOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
-  const limited = Object.values(documents).some((document) => documentCoverage(document, i18n).limited);
   const ignoredCount = ignoredDiffs.length;
-  const totalCount = diffKindFilter ? summary[diffKindFilter] : summary.total;
+  const { limited, similarity, differenceCount } = formatComparisonSummary({
+    summary,
+    documents,
+    activeDiffCount,
+    ignoredCount,
+    filter: diffKindFilter,
+    locale,
+    i18n
+  });
   const progressPercent = activeDiffCount > 0 ? Math.round((activeDiffIndex / activeDiffCount) * 100) : 0;
   const navigationModifier = getReviewNavigationModifier();
-  const similarity = new Intl.NumberFormat(locale, {
-    style: 'percent',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 1
-  }).format(summary.similarity);
-  const diffCountLabel =
-    summary.total === 0
-      ? limited
-        ? i18n.diffNavigator.noDiffsWithinScope
-        : i18n.diffNavigator.noDiffsTag
-      : activeDiffCount === totalCount
-        ? i18n.diffNavigator.differenceCount(totalCount)
-        : i18n.diffNavigator.activeDifferenceCount(activeDiffCount, totalCount);
   useEffect(() => {
     if (ignoredCount === 0) setIgnoredOpen(false);
   }, [ignoredCount]);
@@ -118,7 +110,7 @@ export default memo(function DiffNavigator({
             <span
               className={`summary-chip total ${summary.total === 0 ? (limited ? 'limited' : 'clean') : activeDiffCount === 0 ? 'muted' : 'alert'}`}
             >
-              {diffCountLabel}
+              {differenceCount}
             </span>
             {summary.total > 0 &&
               DIFF_KINDS.map((kind) => {

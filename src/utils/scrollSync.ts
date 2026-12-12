@@ -17,6 +17,41 @@ type SyncScrollOptions = {
 
 const EDGE_TOLERANCE = 4;
 
+/**
+ * Keep the largest set of anchors ordered in both documents. Moved images or
+ * table rows can cross other matches; using them all would make the follower
+ * scroll backwards and invalidate the binary search in either direction.
+ */
+export function selectScrollAnchors(anchors: readonly ScrollAnchor[]): ScrollAnchor[] {
+  if (
+    anchors.every(
+      (anchor, index) =>
+        index === 0 || (anchor.topA > anchors[index - 1]!.topA && anchor.topB > anchors[index - 1]!.topB)
+    )
+  ) {
+    return [...anchors];
+  }
+  const ordered = [...anchors].sort((left, right) => left.topA - right.topA || right.topB - left.topB);
+  const tails: number[] = [];
+  const predecessors = new Int32Array(ordered.length).fill(-1);
+  for (let index = 0; index < ordered.length; index++) {
+    let start = 0;
+    let end = tails.length;
+    while (start < end) {
+      const middle = Math.floor((start + end) / 2);
+      if (ordered[tails[middle]!]!.topB < ordered[index]!.topB) start = middle + 1;
+      else end = middle;
+    }
+    if (start > 0) predecessors[index] = tails[start - 1]!;
+    tails[start] = index;
+  }
+  const selected: ScrollAnchor[] = [];
+  for (let index = tails.at(-1) ?? -1; index >= 0; index = predecessors[index]!) {
+    selected.push(ordered[index]!);
+  }
+  return selected.reverse();
+}
+
 export function resolveSyncScrollTop({
   sourceKey,
   sourceTop,

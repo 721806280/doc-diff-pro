@@ -1,6 +1,7 @@
 import { PDFDocument, PageSizes } from 'pdf-lib';
 import type { DiffChangeKind } from '@/types/diff';
 import { UNRENDERABLE_IMAGE_ATTRIBUTE } from '@/utils/sanitizeDocumentHtml';
+import { awaitWithAbort } from '@/utils/awaitWithAbort';
 import documentStyles from '@/styles/document-pane.css?inline';
 import pdfStyles from '@/styles/comparison-pdf.css?inline';
 
@@ -169,7 +170,8 @@ function drawColumnImages(
 
 export async function createComparisonPdf(input: ComparisonPdfInput, signal: AbortSignal): Promise<Blob> {
   signal.throwIfAborted();
-  const pdf = await PDFDocument.create();
+  const pdf = await awaitWithAbort(PDFDocument.create(), signal);
+  signal.throwIfAborted();
   const { sheet, columns, pageNumber } = buildSheet(input);
   const stage = document.createElement('div');
   stage.setAttribute('aria-hidden', 'true');
@@ -186,8 +188,9 @@ export async function createComparisonPdf(input: ComparisonPdfInput, signal: Abo
       Array.from(sheet.querySelectorAll<HTMLImageElement>('img[src]'), async (image) => {
         image.loading = 'eager';
         try {
-          await image.decode();
+          await awaitWithAbort(image.decode(), signal);
         } catch {
+          signal.throwIfAborted();
           image.removeAttribute('src');
           image.setAttribute(UNRENDERABLE_IMAGE_ATTRIBUTE, '');
         }
@@ -223,25 +226,32 @@ export async function createComparisonPdf(input: ComparisonPdfInput, signal: Abo
       const html = serializer.serializeToString(sheet);
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><style><![CDATA[${documentStyles}]]></style><foreignObject width="100%" height="100%">${html}</foreignObject></svg>`;
       const rendered = new Image();
-      rendered.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-      await rendered.decode();
-      signal.throwIfAborted();
+      try {
+        rendered.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        await awaitWithAbort(rendered.decode(), signal);
+        signal.throwIfAborted();
 
-      canvas.width = width * rasterScale;
-      canvas.height = height * rasterScale;
-      context.drawImage(rendered, 0, 0, canvas.width, canvas.height);
-      for (const { position, pages, images } of layout) {
-        const page = pages[index];
-        if (page && images.length) drawColumnImages(context, images, position, page);
+        canvas.width = width * rasterScale;
+        canvas.height = height * rasterScale;
+        context.drawImage(rendered, 0, 0, canvas.width, canvas.height);
+        for (const { position, pages, images } of layout) {
+          const page = pages[index];
+          if (page && images.length) drawColumnImages(context, images, position, page);
+        }
+      } finally {
+        rendered.src = '';
       }
-      const picture = await pdf.embedJpg(canvas.toDataURL('image/jpeg', 0.94));
+      const picture = await awaitWithAbort(pdf.embedJpg(canvas.toDataURL('image/jpeg', 0.94)), signal);
+      signal.throwIfAborted();
       const page = pdf.addPage([paperWidth, paperHeight]);
       page.drawImage(picture, { x: 0, y: 0, width: paperWidth, height: paperHeight });
     }
 
-    const bytes = await pdf.save();
+    const bytes = await awaitWithAbort(pdf.save(), signal);
+    signal.throwIfAborted();
     return new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' });
   } finally {
+    for (const image of sheet.querySelectorAll('img[src]')) image.removeAttribute('src');
     stage.remove();
     canvas.width = 0;
     canvas.height = 0;

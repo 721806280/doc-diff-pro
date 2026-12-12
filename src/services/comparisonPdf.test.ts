@@ -128,4 +128,25 @@ describe('comparison PDF', () => {
     await expect(createComparisonPdf(blank, controller.signal)).rejects.toHaveProperty('name', 'AbortError');
     expect(document.querySelector('.comparison-pdf')).toBeNull();
   });
+
+  it.each(['image', 'page'] as const)('cancels promptly while %s decoding is pending', async (pending) => {
+    const controller = new AbortController();
+    const flow = document.createElement('div');
+    const decode = vi.fn<() => Promise<void>>().mockImplementation(() => new Promise(() => undefined));
+    if (pending === 'image') {
+      flow.append(Object.assign(document.createElement('img'), { src: 'blob:pending', decode }));
+    } else {
+      rasterize.mockImplementation(decode);
+    }
+    const exported = createComparisonPdf(
+      { ...blank, panes: [{ ...blank.panes[0], content: flow }, blank.panes[1]] },
+      controller.signal
+    );
+    const rejected = expect(exported).rejects.toHaveProperty('name', 'AbortError');
+    await vi.waitFor(() => expect(decode).toHaveBeenCalled());
+    controller.abort();
+
+    await rejected;
+    expect(document.querySelector('.comparison-pdf')).toBeNull();
+  });
 });

@@ -158,6 +158,7 @@ describe('useComparisonSession', () => {
     const view = mountSession();
     await waitFor(() => expect(view.result.current.summary.total).toBe(2));
     const previousDocuments = view.state.documents;
+    view.onClearReviewState.mockClear();
     const rules: ComparisonRules = {
       diffGranularity: 'char',
       ignoreSpaces: false,
@@ -171,11 +172,13 @@ describe('useComparisonSession', () => {
     });
     expect(view.state.documents).toBe(previousDocuments);
     expect(view.result.current.summary.total).toBe(2);
+    expect(view.onClearReviewState).not.toHaveBeenCalled();
     mocks.compareDocuments.mockResolvedValueOnce(comparisonResult(4));
     await act(async () => {
       await view.result.current.runCompare(view.state.documents);
     });
     expect(view.result.current.summary.total).toBe(4);
+    expect(view.onClearReviewState).toHaveBeenCalledTimes(1);
     expect(mocks.compareDocuments.mock.calls.at(-1)?.[2]).toMatchObject({
       granularity: 'char',
       ignoreSpaces: false,
@@ -230,6 +233,23 @@ describe('useComparisonSession', () => {
     view.rerender({ documents: { ...view.state.documents }, ready: true });
     expect(mocks.compareDocuments).toHaveBeenCalledTimes(1);
     expect(mocks.cancelPendingTextDiffs).toHaveBeenCalled();
+  });
+
+  it('keeps the committed review when a refresh is cancelled', async () => {
+    const view = mountSession();
+    await waitFor(() => expect(view.result.current.summary.total).toBe(2));
+    view.rerender({ documents: view.state.documents, ready: true });
+    view.onClearReviewState.mockClear();
+    mocks.compareDocuments.mockImplementationOnce(() => new Promise(() => undefined));
+
+    await act(async () => {
+      void view.result.current.runCompare(view.state.documents);
+    });
+    act(() => view.result.current.cancelCompare());
+
+    expect(view.result.current.summary.total).toBe(2);
+    expect(view.result.current.cancelled).toBe(true);
+    expect(view.onClearReviewState).not.toHaveBeenCalled();
   });
 
   // The engine only checks this between phases, so signalling it is what lets

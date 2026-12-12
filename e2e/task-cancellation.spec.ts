@@ -60,9 +60,14 @@ test('cancels a comparison and retries without importing the files again', async
 });
 
 test('keeps the previous result when a settings refresh is canceled', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('doc-diff-settings', JSON.stringify({ enableDiffIgnore: true })));
   await page.goto('./');
   await loadPair(page);
   await expect(page.locator('.floating-navigator')).toBeVisible();
+  await expect(page.locator('.diff-action-popover')).toBeVisible();
+  await page.keyboard.press('i');
+  await expect(page.locator('.diff-progress')).toHaveAttribute('aria-valuemax', '4');
+  const ignoredCount = await page.locator('.ignored-diff').count();
   // The navigation index adds focus classes and tab stops after rendering.
   // Compare the actual content and change groups independently of those styles.
   const readResult = () =>
@@ -86,7 +91,9 @@ test('keeps the previous result when a settings refresh is canceled', async ({ p
     await page.locator('.compare-toast').getByRole('button', { name: '取消', exact: true }).click();
     await worker.release();
     await expect(page.locator('.app-task-banner')).toContainText('正在显示上次结果');
-    await expect(page.locator('.diff-progress')).toHaveAttribute('aria-valuemax', '5');
+    await expect(page.locator('.diff-progress')).toHaveAttribute('aria-valuemax', '4');
+    await expect(page.locator('.summary-chip.ignored')).toBeVisible();
+    await expect(page.locator('.ignored-diff')).toHaveCount(ignoredCount);
     expect(await readResult()).toEqual(previousContent);
   } finally {
     await worker.release();

@@ -173,6 +173,24 @@ describe('useComparisonResultIndex', () => {
     expect(view.paneB.current.scrollTop).toBe(400);
   });
 
+  it('keeps scrolling forward when a moved difference crosses other anchors', () => {
+    const view = mountIndex(4);
+    const positionsB = [900, 100, 200, 300];
+    view.paneB.current.querySelectorAll('ins').forEach((element, index) => {
+      element.getBoundingClientRect = () => new DOMRect(0, positionsB[index], 200, 20);
+    });
+    act(() => view.result.current.rebuild());
+    // The first image moved past three other changes. Keep those three as
+    // alignment anchors, while leaving all four available for navigation.
+    expect(view.result.current.items).toHaveLength(4);
+    act(() => view.result.current.syncPaneFrom('A', 100));
+    expect(view.paneB.current.scrollTop).toBe(50);
+    act(() => view.result.current.syncPaneFrom('A', 250));
+    expect(view.paneB.current.scrollTop).toBe(150);
+    act(() => view.result.current.syncPaneFrom('B', 150));
+    expect(view.paneA.current.scrollTop).toBe(250);
+  });
+
   it('measures geometry once per rebuild and refreshes it after layout changes', () => {
     const view = mountIndex(3, { spacingA: 100, spacingB: 200 });
     let paneTopA = 40;

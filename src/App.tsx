@@ -11,12 +11,12 @@ import MobilePaneSwitch from '@/components/MobilePaneSwitch';
 import { ConfirmModal, SimilarDiffModal } from '@/components/ReviewModals';
 import TableHintTip from '@/components/TableHintTip';
 import { deploymentConfig } from '@/config/deploymentConfig';
-import { readSavedUserSettings, type UserSettings, writeSavedUserSettings } from '@/config/userSettings';
+import type { UserSettings } from '@/config/userSettings';
 import { useI18n } from '@/i18n';
 import { useComparisonSession } from '@/hooks/useComparisonSession';
 import { useAnimationFrameRef } from '@/hooks/useAnimationFrameRef';
 import { useAutoClearNotice } from '@/hooks/useAutoClearNotice';
-import { useSystemColorScheme } from '@/hooks/useSystemColorScheme';
+import { useUserSettings } from '@/hooks/useUserSettings';
 import { useComparisonResultIndex } from '@/hooks/useComparisonResultIndex';
 import { useComparisonLayout } from '@/hooks/useComparisonLayout';
 import { useComparisonExport } from '@/hooks/useComparisonExport';
@@ -34,6 +34,7 @@ import { useTimeoutRef } from '@/hooks/useTimeoutRef';
 import type { DiffChangeKind, DiffSummary, IgnoredDiffItem } from '@/types/diff';
 import type { PaneSide } from '@/types/document';
 import { DIFF_ELEMENT_SELECTOR } from '@/utils/diffElementIndex';
+import { formatComparisonSummary } from '@/utils/comparisonSummary';
 import { resolveImagePreview, type ImagePreview } from '@/utils/imagePreview';
 import {
   clearReviewClass,
@@ -43,7 +44,6 @@ import {
   firstReviewElement,
   setReviewClass
 } from '@/utils/diffReview';
-import { applyThemeVariables, clearThemeVariables, getThemeStyle } from '@/utils/themeColor';
 
 /** Fraction of the viewport height kept above a focused difference. */
 const FOCUS_VIEWPORT_OFFSET = 0.28;
@@ -63,7 +63,7 @@ function alignElement(container: HTMLElement, element: HTMLElement, behavior: Sc
 
 export default function App() {
   const { locale, messages: i18n } = useI18n();
-  const [settings, setSettings] = useState<UserSettings>(readSavedUserSettings);
+  const { settings, setSettings, systemAppearance, themeStyle } = useUserSettings(deploymentConfig.showHeader);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [currentDiff, setCurrentDiff] = useState(0);
@@ -98,8 +98,6 @@ export default function App() {
   const resetTableHintRef = useRef<() => void>(() => undefined);
 
   const {
-    themeColor,
-    appearanceMode,
     ignoreSpaces,
     ignoreFullHalfWidth: ignoreWidth,
     syncScroll,
@@ -109,9 +107,6 @@ export default function App() {
     enableSimilarDiffs,
     similarDiffLevel
   } = settings;
-  const systemAppearance = useSystemColorScheme(appearanceMode === 'auto' || deploymentConfig.showHeader);
-  const appearance = appearanceMode === 'auto' ? systemAppearance : appearanceMode;
-  const themeStyle = useMemo(() => getThemeStyle(themeColor, appearance), [appearance, themeColor]);
 
   const allowsLocalInput = deploymentConfig.documentInput !== 'external';
   const allowsExternalApi = deploymentConfig.documentInput !== 'local';
@@ -131,19 +126,15 @@ export default function App() {
     document.documentElement.lang = locale;
   }, [i18n, locale]);
 
-  useEffect(() => {
-    applyThemeVariables(document.documentElement.style, themeStyle);
-    return () => clearThemeVariables(document.documentElement.style);
-  }, [themeStyle]);
-
-  useEffect(() => {
-    writeSavedUserSettings(settings);
-  }, [settings]);
-
   const onBeforeDocumentChange = useCallback(() => {
     setImagePreview(null);
     comparisonClearRef.current();
   }, []);
+
+  const onComparisonStart = useCallback(() => {
+    cancelExport();
+    setImagePreview(null);
+  }, [cancelExport]);
 
   const handleExternalMeta = useCallback((meta: ExternalDocumentMeta | undefined) => {
     externalMetaRef.current = meta;
@@ -182,13 +173,14 @@ export default function App() {
     [externalEmit]
   );
 
-  const { comparing, phase, cancelled, error, summary, runCompare, cancelCompare, clearComparison } =
+  const { comparing, phase, cancelled, error, summary, resultVersion, runCompare, cancelCompare, clearComparison } =
     useComparisonSession({
       documents,
       i18n,
       ready,
       rules: settings,
       setDocuments,
+      onStart: onComparisonStart,
       onClearReviewState: clearReviewState,
       onResult: handleComparisonResult,
       onNotice: setNotice
@@ -332,6 +324,7 @@ export default function App() {
     paneA,
     paneB,
     hasComparisonResult,
+    resultVersion,
     originalHtml: documents.A.highlightedHtml,
     revisedHtml: documents.B.highlightedHtml,
     rebuildResultIndex,
@@ -388,6 +381,9 @@ export default function App() {
 
   useEffect(() => {
     if (!hasComparisonResult || indexVersion === 0) return;
+    // React can reuse the same DOM when a successful refresh produces identical
+    // HTML. Drop classes from the previous review even in that case.
+    if (ignoredDiffIds.size === 0) clearReviewClass(diffIndex.current, 'ignored-diff');
     ignoredDiffIds.forEach((id) => setReviewClass(diffIndex.current.get(id), 'ignored-diff', true));
   }, [diffIndex, hasComparisonResult, ignoredDiffIds, indexVersion]);
 
@@ -560,11 +556,10 @@ export default function App() {
       setSimilarOpen(false);
       clearDiffActionPosition();
     },
-    [clearDiffActionPosition, restoreAllIgnored, settings.enableDiffIgnore]
+    [clearDiffActionPosition, restoreAllIgnored, setSettings, settings.enableDiffIgnore]
   );
 
   const onExportPdf = useCallback(() => {
-    const chips = paneA.current?.closest('.app-container')?.querySelectorAll('.summary-strip .summary-chip');
     exportPdf(
       {
         panes: [
@@ -579,14 +574,20 @@ export default function App() {
             content: paneB.current?.querySelector<HTMLElement>('.docx-render-content') ?? null
           }
         ],
-        summary: Array.from(chips ?? [], (chip) => chip.textContent?.trim())
-          .filter(Boolean)
-          .join(' · '),
+        summary: formatComparisonSummary({
+          summary,
+          documents,
+          activeDiffCount: activeCount,
+          ignoredCount: ignoredList.length,
+          filter: diffKindFilter,
+          locale,
+          i18n
+        }).text,
         filter: diffKindFilter
       },
       () => setNotice(i18n.diffNavigator.exportPdfFailed)
     );
-  }, [diffKindFilter, documents.A.name, documents.B.name, exportPdf, i18n]);
+  }, [activeCount, diffKindFilter, documents, exportPdf, i18n, ignoredList.length, locale, summary]);
 
   const requestResetDocuments = useCallback(() => {
     if (hasDocuments) {

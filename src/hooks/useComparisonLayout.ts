@@ -5,6 +5,7 @@ type ComparisonLayoutOptions = {
   paneA: RefObject<HTMLDivElement | null>;
   paneB: RefObject<HTMLDivElement | null>;
   hasComparisonResult: boolean;
+  resultVersion: number;
   originalHtml: string;
   revisedHtml: string;
   rebuildResultIndex: () => void;
@@ -16,6 +17,7 @@ export function useComparisonLayout({
   paneA,
   paneB,
   hasComparisonResult,
+  resultVersion,
   originalHtml,
   revisedHtml,
   rebuildResultIndex,
@@ -42,7 +44,7 @@ export function useComparisonLayout({
   // differences before paint so input cannot arrive before they are focusable.
   useLayoutEffect(() => {
     if (hasComparisonResult) rebuildResultIndex();
-  }, [hasComparisonResult, originalHtml, rebuildResultIndex, revisedHtml]);
+  }, [hasComparisonResult, originalHtml, rebuildResultIndex, resultVersion, revisedHtml]);
 
   useEffect(() => {
     if (!hasComparisonResult) return;

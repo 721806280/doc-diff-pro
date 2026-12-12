@@ -3,7 +3,7 @@ import type { DiffChangeKind, DiffMapItem } from '@/types/diff';
 import type { PaneSide } from '@/types/document';
 import { buildDiffElementIndex, type DiffElementIndex } from '@/utils/diffElementIndex';
 import { diffReviewId, diffReviewIndex, firstReviewElement, resolveReviewKind } from '@/utils/diffReview';
-import { resolveSyncScrollTop, type ScrollAnchor } from '@/utils/scrollSync';
+import { resolveSyncScrollTop, selectScrollAnchors, type ScrollAnchor } from '@/utils/scrollSync';
 import { useLatestRef } from './useLatestRef';
 
 type ComparisonResultIndexOptions = {
@@ -86,7 +86,7 @@ export function useComparisonResultIndex({ paneA, paneB, total, labelDiff }: Com
         });
       }
     }
-    alignmentAnchors.current = anchors;
+    alignmentAnchors.current = selectScrollAnchors(anchors);
     setItems(nextItems);
   }, [paneA, paneB, total]);
 

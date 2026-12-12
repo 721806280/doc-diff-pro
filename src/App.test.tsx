@@ -263,10 +263,16 @@ describe('React app workflow', () => {
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', cancelable: true })));
     act(() => host.querySelector<HTMLButtonElement>('.kind-filter.inserted')!.click());
     const original = host.querySelector('.side-original .docx-render-content');
+    const expectedSummary = Array.from(host.querySelectorAll('.summary-strip .summary-chip'), (chip) =>
+      chip.textContent?.trim()
+    ).join(' · ');
+    // Export reads session data even if the toolbar presentation changes.
+    host.querySelector('.summary-strip')!.textContent = 'Presentation changed';
     const { filenames } = mockPdfDownload();
     await exportComparison();
     const [input] = mocks.createComparisonPdf.mock.calls[0]!;
     expect(input.filter).toBe('inserted');
+    expect(input.summary).toBe(expectedSummary);
     expect(input.panes[0].content).not.toBe(original);
     expect(input.panes[0].content.querySelector('table del.ignored-diff')?.textContent).toBe('old');
     expect(input.panes[1].content.querySelector('table ins')?.textContent).toBe('new');
@@ -706,6 +712,38 @@ describe('React app workflow', () => {
       expect.objectContaining({ granularity: 'word' })
     );
   });
+
+  it.each(['cancelled', 'failed', 'identical'] as const)(
+    'keeps the review coherent after a %s refresh',
+    async (outcome) => {
+      await mountComparedApp();
+      await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', cancelable: true })));
+      expect(host.querySelectorAll('.ignored-diff')).toHaveLength(2);
+      vi.useFakeTimers();
+      const pending = deferred<ReturnType<typeof comparisonWithDiffs>>();
+      if (outcome === 'cancelled') mocks.compareDocuments.mockReturnValueOnce(pending.promise);
+      else if (outcome === 'failed') mocks.compareDocuments.mockRejectedValueOnce(new Error('Refresh failed'));
+      else mocks.compareDocuments.mockResolvedValueOnce(comparisonWithDiffs());
+      act(() => host.querySelector<HTMLButtonElement>('.settings-trigger')!.click());
+      act(() => host.querySelectorAll<HTMLButtonElement>('.granularity-segmented__option')[0]!.click());
+      await act(async () => vi.advanceTimersByTimeAsync(180));
+      await act(async () => Promise.resolve());
+      if (outcome === 'cancelled') {
+        act(() => host.querySelector<HTMLButtonElement>('.compare-toast button')!.click());
+        await act(async () => pending.resolve(comparisonWithDiffs()));
+      }
+
+      if (outcome === 'identical') {
+        expect(host.querySelector('.ignored-diff')).toBeNull();
+        expect(host.querySelector('.summary-chip.ignored')).toBeNull();
+        expect(host.querySelector('[data-diff-id="diff-1"]')?.classList).toContain('focus-diff');
+      } else {
+        expect(host.querySelectorAll('.ignored-diff')).toHaveLength(2);
+        expect(host.querySelector('.summary-chip.ignored')?.textContent).toContain('1');
+        expect(host.querySelector('[data-diff-id="diff-2"]')?.classList).toContain('focus-diff');
+      }
+    }
+  );
 
   it('navigates differences from the floating navigator buttons', async () => {
     await mountComparedApp();

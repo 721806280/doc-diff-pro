@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findNextAnchorIndex, resolveSyncScrollTop, type ScrollAnchor } from './scrollSync';
+import { findNextAnchorIndex, resolveSyncScrollTop, selectScrollAnchors, type ScrollAnchor } from './scrollSync';
 
 const anchors: ScrollAnchor[] = [
   { topA: 100, topB: 80 },
@@ -99,5 +99,39 @@ describe('findNextAnchorIndex', () => {
 
   it('returns -1 when the source top is beyond all anchors', () => {
     expect(findNextAnchorIndex(anchors, 'topB', 641)).toBe(-1);
+  });
+});
+
+describe('selectScrollAnchors', () => {
+  it('keeps all anchors when both panes have the same order', () => {
+    expect(selectScrollAnchors(anchors)).toEqual(anchors);
+    expect(selectScrollAnchors([])).toEqual([]);
+  });
+
+  it('keeps the longest common order when an early image moves to the end', () => {
+    const crossed = [
+      { topA: 100, topB: 900 },
+      { topA: 200, topB: 100 },
+      { topA: 300, topB: 200 },
+      { topA: 400, topB: 300 }
+    ];
+    expect(selectScrollAnchors(crossed)).toEqual(crossed.slice(1));
+  });
+
+  it('orders unsorted matches and avoids conflicting anchors on the same line', () => {
+    const repeated = [
+      { topA: 300, topB: 300 },
+      { topA: 100, topB: 200 },
+      { topA: 100, topB: 100 },
+      { topA: 200, topB: 200 },
+      { topA: 200, topB: 200 }
+    ];
+    const before = [...repeated];
+    expect(selectScrollAnchors(repeated)).toEqual([
+      { topA: 100, topB: 100 },
+      { topA: 200, topB: 200 },
+      { topA: 300, topB: 300 }
+    ]);
+    expect(repeated).toEqual(before);
   });
 });
