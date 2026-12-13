@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { BREAKPOINTS } from '@/config/breakpoints';
 import type { DiffActionPosition } from '@/types/diff';
 import type { PaneSide } from '@/types/document';
 import type { DiffElementIndex } from '@/utils/diffElementIndex';
@@ -55,7 +56,7 @@ export function useDiffActionPosition({
       target,
       bounds: visibleBounds(viewport),
       size: size.current,
-      margin: window.innerWidth <= 520 ? NARROW_WINDOW_MARGIN : WINDOW_MARGIN,
+      margin: window.innerWidth <= BREAKPOINTS.popoverNarrow ? NARROW_WINDOW_MARGIN : WINDOW_MARGIN,
       windowWidth: window.innerWidth
     });
     setPosition((current) => (samePosition(current, next) ? current : next));

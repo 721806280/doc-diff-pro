@@ -44,9 +44,8 @@ type DocumentPaneProps = {
 };
 
 /**
- * Memoized because scrolling re-renders the app on every animation frame to
- * place the difference popover, and the pane's own output does not change with
- * it. Every callback prop is expected to be stable for that to hold.
+ * Memoized so unrelated app state updates (notices, modal toggles, settings
+ * popover open/close) do not re-render large document DOM trees.
  */
 export default memo(function DocumentPane({
   side,

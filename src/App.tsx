@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppHeader from '@/components/AppHeader';
-import CompareToast from '@/components/CompareToast';
-import DiffActionPopover from '@/components/DiffActionPopover';
-import DiffMap from '@/components/DiffMap';
+import ComparisonWorkspace from '@/components/ComparisonWorkspace';
+import DiffActionOverlay, { type DiffActionOverlayHandle } from '@/components/DiffActionOverlay';
 import DiffNavigator from '@/components/DiffNavigator';
-import DocumentPane from '@/components/DocumentPane';
 import ImagePreviewModal from '@/components/ImagePreviewModal';
 import LocalProcessingStrip from '@/components/LocalProcessingStrip';
 import MobilePaneSwitch from '@/components/MobilePaneSwitch';
 import { ConfirmModal, SimilarDiffModal } from '@/components/ReviewModals';
-import TableHintTip from '@/components/TableHintTip';
 import { deploymentConfig } from '@/config/deploymentConfig';
 import type { UserSettings } from '@/config/userSettings';
 import { useI18n } from '@/i18n';
@@ -20,7 +17,6 @@ import { useUserSettings } from '@/hooks/useUserSettings';
 import { useComparisonResultIndex } from '@/hooks/useComparisonResultIndex';
 import { useComparisonLayout } from '@/hooks/useComparisonLayout';
 import { useComparisonExport } from '@/hooks/useComparisonExport';
-import { useDiffActionPosition } from '@/hooks/useDiffActionPosition';
 import { useDocumentSession } from '@/hooks/useDocumentSession';
 import type { DocDiffProState, ExternalDocumentMeta } from '@/services/externalDocumentApi';
 import { useBindLatest, useLatestRef } from '@/hooks/useLatestRef';
@@ -79,13 +75,20 @@ export default function App() {
   const paneB = useRef<HTMLDivElement>(null);
   const { exportPdf, cancelExport, preparing: preparingPdf } = useComparisonExport();
   const preferredDiffActionElement = useRef<HTMLElement | null>(null);
+  const diffActionOverlayRef = useRef<DiffActionOverlayHandle>(null);
   const latestCurrentDiff = useLatestRef(currentDiff);
   const latestImagePreview = useLatestRef(imagePreview);
 
-  // These three hold collaborators that are created further down: the hooks
+  const scheduleDiffActionUpdate = useCallback(() => {
+    diffActionOverlayRef.current?.schedule();
+  }, []);
+  const clearDiffActionPosition = useCallback(() => {
+    diffActionOverlayRef.current?.clear();
+  }, []);
+
+  // These hold collaborators that are created further down: the hooks
   // below depend on each other's output, so one side takes a ref up front and
   // binds it with useBindLatest once the other side exists.
-  const clearDiffActionPositionRef = useRef<() => void>(() => undefined);
   const comparisonClearRef = useRef<() => void>(() => undefined);
   const externalGetStateRef = useRef<() => DocDiffProState>(() => ({
     ready: false,
@@ -118,8 +121,8 @@ export default function App() {
     setImagePreview(null);
     preferredDiffActionElement.current = null;
     resetTableHintRef.current();
-    clearDiffActionPositionRef.current();
-  }, [cancelExport]);
+    clearDiffActionPosition();
+  }, [cancelExport, clearDiffActionPosition]);
 
   useEffect(() => {
     document.title = i18n.app.documentTitle;
@@ -238,21 +241,6 @@ export default function App() {
     reset: resetPaneSync
   } = usePaneScrollSync({ enabled: syncScroll && hasComparisonResult, syncPaneFrom });
   const {
-    position: diffActionPosition,
-    schedule: scheduleDiffActionUpdate,
-    measure: measureDiffAction,
-    clear: clearDiffActionPosition
-  } = useDiffActionPosition({
-    currentDiff,
-    enabled: enableDiffIgnore,
-    hasComparisonResult,
-    indexVersion,
-    mobilePane,
-    settingsOpen,
-    diffIndex,
-    preferredElement: preferredDiffActionElement
-  });
-  const {
     hint: tableHint,
     open: tableHintOpen,
     clearMarkers: clearTableHintMarkers,
@@ -280,7 +268,6 @@ export default function App() {
     externalEmit('cleared', { meta: externalMetaRef.current });
   }, [clearComparison, clearResultIndex, externalEmit, resetPaneSync]);
 
-  useBindLatest(clearDiffActionPositionRef, clearDiffActionPosition);
   useBindLatest(comparisonClearRef, comparisonClear);
 
   useEffect(() => {
@@ -663,71 +650,49 @@ export default function App() {
 
       {hasComparisonResult && <MobilePaneSwitch activePane={mobilePane} i18n={i18n} onChange={changeMobilePane} />}
 
-      <main
-        className={`workspace-container ${hasComparisonResult ? 'workspace-container--result' : ''}`}
-        data-diff-filter={diffKindFilter ?? undefined}
-      >
-        <div className="workspace-floating-notices">
-          <CompareToast
-            message={phase ? i18n.app.comparePhases[phase] : processing ? i18n.app.importing : notice}
-            comparing={processing}
-            onCancel={processing ? cancelProcessing : undefined}
-          />
-          <TableHintTip
-            hint={tableHint}
-            open={tableHintOpen}
-            i18n={i18n}
-            onHoldOpen={holdTableHintOpen}
-            onDismiss={hideTableHint}
-          />
-        </div>
-        <DocumentPane
-          side="A"
-          document={documents.A}
-          active={!hasComparisonResult || mobilePane === 'A'}
-          hasResult={hasComparisonResult}
-          comparing={comparing}
-          pendingComparison={pendingComparison}
-          pairReady={ready}
-          allowFileInput={allowsLocalInput}
-          paneRef={paneA}
-          onFile={handleFile}
-          onFilePair={allowsLocalInput && !hasDocuments ? handleFilePair : undefined}
-          onScroll={onPaneScroll}
-          onDiffInteraction={onDiffInteraction}
-          onImagePreview={onImagePreview}
-          onActivate={onPaneActivate}
-        />
-        <DiffMap
-          items={visibleDiffMapItems}
-          currentIndex={currentDiff}
-          ignoredIndices={ignoredIndices}
-          collapsed={!showDiffMap}
-          i18n={i18n}
-          onSelect={locateDiff}
-        />
-        <DocumentPane
-          side="B"
-          document={documents.B}
-          active={!hasComparisonResult || mobilePane === 'B'}
-          hasResult={hasComparisonResult}
-          comparing={comparing}
-          pendingComparison={pendingComparison}
-          pairReady={ready}
-          allowFileInput={allowsLocalInput}
-          paneRef={paneB}
-          onFile={handleFile}
-          onFilePair={allowsLocalInput && !hasDocuments ? handleFilePair : undefined}
-          onScroll={onPaneScroll}
-          onDiffInteraction={onDiffInteraction}
-          onImagePreview={onImagePreview}
-          onActivate={onPaneActivate}
-        />
-      </main>
+      <ComparisonWorkspace
+        documents={documents}
+        hasDocuments={hasDocuments}
+        hasComparisonResult={hasComparisonResult}
+        comparing={comparing}
+        pendingComparison={pendingComparison}
+        ready={ready}
+        allowsLocalInput={allowsLocalInput}
+        mobilePane={mobilePane}
+        diffKindFilter={diffKindFilter}
+        toastMessage={phase ? i18n.app.comparePhases[phase] : processing ? i18n.app.importing : notice}
+        processing={processing}
+        tableHint={tableHint}
+        tableHintOpen={tableHintOpen}
+        diffMapItems={visibleDiffMapItems}
+        currentDiff={currentDiff}
+        ignoredIndices={ignoredIndices}
+        showDiffMap={showDiffMap}
+        paneA={paneA}
+        paneB={paneB}
+        i18n={i18n}
+        onCancelProcessing={processing ? cancelProcessing : undefined}
+        onHoldTableHintOpen={holdTableHintOpen}
+        onDismissTableHint={hideTableHint}
+        onFile={handleFile}
+        onFilePair={handleFilePair}
+        onPaneScroll={onPaneScroll}
+        onDiffInteraction={onDiffInteraction}
+        onImagePreview={onImagePreview}
+        onPaneActivate={onPaneActivate}
+        onSelectDiff={locateDiff}
+      />
 
-      <DiffActionPopover
-        open={enableDiffIgnore && currentDiff > 0}
-        position={diffActionPosition}
+      <DiffActionOverlay
+        ref={diffActionOverlayRef}
+        currentDiff={currentDiff}
+        enabled={enableDiffIgnore}
+        hasComparisonResult={hasComparisonResult}
+        indexVersion={indexVersion}
+        mobilePane={mobilePane}
+        settingsOpen={settingsOpen}
+        diffIndex={diffIndex}
+        preferredElement={preferredDiffActionElement}
         label={`${i18n.diffNavigator.difference} #${currentDiff}`}
         ignored={ignoredDiffIds.has(diffReviewId(currentDiff))}
         similarCount={similarItems.length}
@@ -735,7 +700,6 @@ export default function App() {
         onIgnore={() => ignoreDiffsById([diffReviewId(currentDiff)])}
         onRestore={() => restoreIgnored(diffReviewId(currentDiff))}
         onShowSimilar={() => setSimilarOpen(true)}
-        onMeasure={measureDiffAction}
       />
       <SimilarDiffModal
         open={similarOpen}

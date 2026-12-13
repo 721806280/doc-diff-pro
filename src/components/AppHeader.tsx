@@ -1,10 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import SettingsPopover from '@/components/SettingsPopover';
 import { DEFAULT_USER_SETTINGS, type UserSettings } from '@/config/userSettings';
 import { useI18n } from '@/i18n';
-import { getReviewNavigationModifier } from '@/utils/diffReview';
 import { createFocusTrap } from '@/utils/focusTrap';
-import { handleRadioGroupKeyDown } from '@/utils/radioGroup';
-import { getThemeSwatchStyle, THEME_COLORS, type AppearanceMode, type ColorScheme } from '@/utils/themeColor';
+import type { AppearanceMode, ColorScheme } from '@/utils/themeColor';
 
 type AppHeaderProps = {
   canSwapDocuments: boolean;
@@ -24,8 +23,6 @@ const NEXT_APPEARANCE_MODE: Record<ColorScheme, Record<AppearanceMode, Appearanc
   light: { auto: 'dark', dark: 'light', light: 'auto' },
   dark: { auto: 'light', light: 'dark', dark: 'auto' }
 };
-type SimilarOption = UserSettings['similarDiffLevel'] | 'off';
-const SIMILAR_OPTIONS: SimilarOption[] = ['off', 'strict', 'balanced', 'loose'];
 
 export default function AppHeader({
   canSwapDocuments,
@@ -60,7 +57,6 @@ export default function AppHeader({
   const appearanceStatus = followsSystem
     ? i18n.header.appearanceModeStatus.auto[systemAppearance]
     : i18n.header.appearanceModeStatus[appearance];
-  const navigationModifier = getReviewNavigationModifier();
 
   useEffect(() => {
     onSettingsOpenChange(open);
@@ -132,14 +128,6 @@ export default function AppHeader({
 
   function updateSetting<Key extends keyof UserSettings>(key: Key, value: UserSettings[Key]): void {
     onSettingsChange({ ...settings, [key]: value });
-  }
-
-  function setSimilarOption(value: SimilarOption): void {
-    if (value === 'off') {
-      updateSetting('enableSimilarDiffs', false);
-      return;
-    }
-    onSettingsChange({ ...settings, enableSimilarDiffs: true, similarDiffLevel: value });
   }
 
   return (
@@ -289,209 +277,13 @@ export default function AppHeader({
           </button>
 
           {open && (
-            <div ref={popoverRef} className="settings-popover" role="dialog" aria-labelledby="compare-settings-title">
-              <div className="settings-popover__header">
-                <div className="settings-popover__title">
-                  <span className="settings-popover__mark" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M15 4l5 5" />
-                      <path d="M13 6l5 5" />
-                      <path d="M4 20l10.5-10.5" />
-                    </svg>
-                  </span>
-                  <span id="compare-settings-title">{i18n.header.compareSettingsAria}</span>
-                </div>
-                {!usingDefaults && (
-                  <button
-                    type="button"
-                    className="settings-reset-button"
-                    aria-label={i18n.header.resetSettingsTitle}
-                    title={i18n.header.resetSettingsTitle}
-                    onClick={resetSettings}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.25">
-                      <path d="M7.2 7.8A6.9 6.9 0 1 1 5.9 13" />
-                      <path d="M7.2 4.7v3.2H4" />
-                      <path d="M12 8.9v3.8l2.5 1.5" />
-                    </svg>
-                    <span>{i18n.header.resetSettingsLabel}</span>
-                  </button>
-                )}
-              </div>
-
-              <fieldset className="settings-section settings-section--framed">
-                <legend className="settings-section__title">{i18n.header.diffGranularityLabel}</legend>
-                <div
-                  className="granularity-segmented"
-                  role="radiogroup"
-                  tabIndex={-1}
-                  aria-label={i18n.header.diffGranularityLabel}
-                  onKeyDown={handleRadioGroupKeyDown}
-                >
-                  {(['semantic', 'word', 'char'] as const).map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      className={`granularity-segmented__option ${settings.diffGranularity === value ? 'active' : ''}`}
-                      aria-checked={settings.diffGranularity === value}
-                      tabIndex={settings.diffGranularity === value ? 0 : -1}
-                      title={i18n.header.granularityOptions[value]}
-                      onClick={() => updateSetting('diffGranularity', value)}
-                    >
-                      {i18n.header.granularityCompactOptions[value]}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-
-              <fieldset className="settings-section settings-section--framed">
-                <legend className="settings-section__title">{i18n.header.compareRulesLabel}</legend>
-                <div
-                  className="settings-toggle-list settings-toggle-list--primary"
-                  aria-label={i18n.header.compareRulesLabel}
-                >
-                  <SettingsToggle
-                    label={i18n.header.ignoreSpaces}
-                    title={i18n.header.ignoreSpacesTitle}
-                    active={settings.ignoreSpaces}
-                    onClick={() => updateSetting('ignoreSpaces', !settings.ignoreSpaces)}
-                  />
-                  <SettingsToggle
-                    label={i18n.header.ignoreFullHalfWidth}
-                    title={i18n.header.ignoreFullHalfWidthTitle}
-                    active={settings.ignoreFullHalfWidth}
-                    onClick={() => updateSetting('ignoreFullHalfWidth', !settings.ignoreFullHalfWidth)}
-                  />
-                  <SettingsToggle
-                    label={i18n.header.filterLayoutNoise}
-                    title={i18n.header.filterLayoutNoiseTitle}
-                    active={settings.filterLayoutNoise}
-                    onClick={() => updateSetting('filterLayoutNoise', !settings.filterLayoutNoise)}
-                  />
-                </div>
-              </fieldset>
-
-              <fieldset className="settings-section settings-section--framed settings-section--view">
-                <legend className="settings-section__title">{i18n.header.viewOptionsLabel}</legend>
-                <div
-                  className="theme-color-control"
-                  role="radiogroup"
-                  tabIndex={-1}
-                  aria-label={i18n.header.themeColorLabel}
-                  onKeyDown={handleRadioGroupKeyDown}
-                >
-                  <span>{i18n.header.themeColorLabel}</span>
-                  <div className="theme-color-swatches">
-                    {THEME_COLORS.map((option) => (
-                      <button
-                        key={option}
-                        type="button"
-                        role="radio"
-                        className={`theme-color-swatch ${settings.themeColor === option ? 'active' : ''}`}
-                        style={getThemeSwatchStyle(option)}
-                        aria-checked={settings.themeColor === option}
-                        tabIndex={settings.themeColor === option ? 0 : -1}
-                        aria-label={i18n.header.themeColorOptions[option]}
-                        title={i18n.header.themeColorOptions[option]}
-                        onClick={() => updateSetting('themeColor', option)}
-                      >
-                        <span className="theme-color-swatch__dot" aria-hidden="true" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div
-                  className="settings-toggle-list settings-toggle-list--plain"
-                  aria-label={i18n.header.viewOptionsLabel}
-                >
-                  <SettingsToggle
-                    label={i18n.header.showDiffMap}
-                    title={i18n.header.showDiffMapTitle}
-                    active={settings.showDiffMap}
-                    onClick={() => updateSetting('showDiffMap', !settings.showDiffMap)}
-                  />
-                  <SettingsToggle
-                    label={i18n.header.syncScroll}
-                    title={i18n.header.syncScrollTitle}
-                    active={settings.syncScroll}
-                    onClick={() => updateSetting('syncScroll', !settings.syncScroll)}
-                  />
-                  <SettingsToggle
-                    label={i18n.header.showTableHints}
-                    title={i18n.header.showTableHintsTitle}
-                    active={settings.showTableHints}
-                    onClick={() => updateSetting('showTableHints', !settings.showTableHints)}
-                  />
-                  <SettingsToggle
-                    label={i18n.header.enableDiffIgnore}
-                    title={i18n.header.enableDiffIgnoreTitle}
-                    active={settings.enableDiffIgnore}
-                    onClick={() => updateSetting('enableDiffIgnore', !settings.enableDiffIgnore)}
-                  />
-                  {settings.enableDiffIgnore && (
-                    <div className="settings-subgroup">
-                      <div
-                        className="similar-level-control"
-                        role="radiogroup"
-                        tabIndex={-1}
-                        aria-label={i18n.header.enableSimilarDiffs}
-                        onKeyDown={handleRadioGroupKeyDown}
-                      >
-                        <span>{i18n.header.enableSimilarDiffs}</span>
-                        <div className="similar-level-segmented">
-                          {SIMILAR_OPTIONS.map((option) => {
-                            const active =
-                              option === 'off'
-                                ? !settings.enableSimilarDiffs
-                                : settings.enableSimilarDiffs && settings.similarDiffLevel === option;
-                            return (
-                              <button
-                                key={option}
-                                type="button"
-                                role="radio"
-                                aria-checked={active}
-                                tabIndex={active ? 0 : -1}
-                                className={active ? 'active' : ''}
-                                title={
-                                  option === 'off'
-                                    ? i18n.header.enableSimilarDiffsOffTitle
-                                    : i18n.header.similarDiffLevelTitle[option]
-                                }
-                                onClick={() => setSimilarOption(option)}
-                              >
-                                {option === 'off'
-                                  ? i18n.header.enableSimilarDiffsOff
-                                  : i18n.header.similarDiffLevel[option]}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </fieldset>
-
-              <dl className="settings-shortcuts" aria-label={i18n.header.shortcutsLabel}>
-                <div className="settings-shortcuts__row">
-                  <dt>{i18n.header.shortcutNavigate}</dt>
-                  <dd>
-                    <kbd title={`${navigationModifier} + ↑ / ↓`}>
-                      {navigationModifier === 'Option' ? '⌥' : navigationModifier} + ↑ / ↓
-                    </kbd>
-                  </dd>
-                </div>
-                {settings.enableDiffIgnore && (
-                  <div className="settings-shortcuts__row">
-                    <dt>{i18n.header.shortcutIgnore}</dt>
-                    <dd>
-                      <kbd>I</kbd>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            </div>
+            <SettingsPopover
+              popoverRef={popoverRef}
+              settings={settings}
+              usingDefaults={usingDefaults}
+              onSettingsChange={onSettingsChange}
+              onResetSettings={resetSettings}
+            />
           )}
         </div>
 
@@ -592,32 +384,5 @@ export default function AppHeader({
         )}
       </div>
     </header>
-  );
-}
-
-function SettingsToggle({
-  label,
-  title,
-  active,
-  onClick
-}: {
-  label: string;
-  title: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`settings-toggle ${active ? 'active' : ''}`}
-      title={title}
-      aria-pressed={active}
-      onClick={onClick}
-    >
-      <span className="settings-toggle__label">{label}</span>
-      <span className="settings-toggle__switch" aria-hidden="true">
-        <span className="settings-toggle__switch-thumb" />
-      </span>
-    </button>
   );
 }
