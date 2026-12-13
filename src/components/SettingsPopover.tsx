@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import { headerClass } from '@/components/HeaderIcons';
 import type { UserSettings } from '@/config/userSettings';
 import { useI18n } from '@/i18n';
 import { getReviewNavigationModifier } from '@/utils/diffReview';
@@ -39,10 +40,15 @@ export default function SettingsPopover({
   }
 
   return (
-    <div ref={popoverRef} className="settings-popover" role="dialog" aria-labelledby="compare-settings-title">
-      <div className="settings-popover__header">
-        <div className="settings-popover__title">
-          <span className="settings-popover__mark" aria-hidden="true">
+    <div
+      ref={popoverRef}
+      className={headerClass('settings-popover')}
+      role="dialog"
+      aria-labelledby="compare-settings-title"
+    >
+      <div className={headerClass('settings-popover__header')}>
+        <div className={headerClass('settings-popover__title')}>
+          <span className={headerClass('settings-popover__mark')} aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M15 4l5 5" />
               <path d="M13 6l5 5" />
@@ -54,7 +60,7 @@ export default function SettingsPopover({
         {!usingDefaults && (
           <button
             type="button"
-            className="settings-reset-button"
+            className={headerClass('settings-reset-button')}
             aria-label={i18n.header.resetSettingsTitle}
             title={i18n.header.resetSettingsTitle}
             onClick={onResetSettings}
@@ -69,10 +75,10 @@ export default function SettingsPopover({
         )}
       </div>
 
-      <fieldset className="settings-section settings-section--framed">
-        <legend className="settings-section__title">{i18n.header.diffGranularityLabel}</legend>
+      <fieldset className={headerClass('settings-section', 'settings-section--framed')}>
+        <legend className={headerClass('settings-section__title')}>{i18n.header.diffGranularityLabel}</legend>
         <div
-          className="granularity-segmented"
+          className={headerClass('granularity-segmented')}
           role="radiogroup"
           tabIndex={-1}
           aria-label={i18n.header.diffGranularityLabel}
@@ -83,7 +89,7 @@ export default function SettingsPopover({
               key={value}
               type="button"
               role="radio"
-              className={`granularity-segmented__option ${settings.diffGranularity === value ? 'active' : ''}`}
+              className={headerClass('granularity-segmented__option', settings.diffGranularity === value && 'active')}
               aria-checked={settings.diffGranularity === value}
               tabIndex={settings.diffGranularity === value ? 0 : -1}
               title={i18n.header.granularityOptions[value]}
@@ -95,9 +101,12 @@ export default function SettingsPopover({
         </div>
       </fieldset>
 
-      <fieldset className="settings-section settings-section--framed">
-        <legend className="settings-section__title">{i18n.header.compareRulesLabel}</legend>
-        <div className="settings-toggle-list settings-toggle-list--primary" aria-label={i18n.header.compareRulesLabel}>
+      <fieldset className={headerClass('settings-section', 'settings-section--framed')}>
+        <legend className={headerClass('settings-section__title')}>{i18n.header.compareRulesLabel}</legend>
+        <div
+          className={headerClass('settings-toggle-list', 'settings-toggle-list--primary')}
+          aria-label={i18n.header.compareRulesLabel}
+        >
           <SettingsToggle
             label={i18n.header.ignoreSpaces}
             title={i18n.header.ignoreSpacesTitle}
@@ -119,23 +128,23 @@ export default function SettingsPopover({
         </div>
       </fieldset>
 
-      <fieldset className="settings-section settings-section--framed settings-section--view">
-        <legend className="settings-section__title">{i18n.header.viewOptionsLabel}</legend>
+      <fieldset className={headerClass('settings-section', 'settings-section--framed', 'settings-section--view')}>
+        <legend className={headerClass('settings-section__title')}>{i18n.header.viewOptionsLabel}</legend>
         <div
-          className="theme-color-control"
+          className={headerClass('theme-color-control')}
           role="radiogroup"
           tabIndex={-1}
           aria-label={i18n.header.themeColorLabel}
           onKeyDown={handleRadioGroupKeyDown}
         >
           <span>{i18n.header.themeColorLabel}</span>
-          <div className="theme-color-swatches">
+          <div className={headerClass('theme-color-swatches')}>
             {THEME_COLORS.map((option) => (
               <button
                 key={option}
                 type="button"
                 role="radio"
-                className={`theme-color-swatch ${settings.themeColor === option ? 'active' : ''}`}
+                className={headerClass('theme-color-swatch', settings.themeColor === option && 'active')}
                 style={getThemeSwatchStyle(option)}
                 aria-checked={settings.themeColor === option}
                 tabIndex={settings.themeColor === option ? 0 : -1}
@@ -143,12 +152,15 @@ export default function SettingsPopover({
                 title={i18n.header.themeColorOptions[option]}
                 onClick={() => updateSetting('themeColor', option)}
               >
-                <span className="theme-color-swatch__dot" aria-hidden="true" />
+                <span className={headerClass('theme-color-swatch__dot')} aria-hidden="true" />
               </button>
             ))}
           </div>
         </div>
-        <div className="settings-toggle-list settings-toggle-list--plain" aria-label={i18n.header.viewOptionsLabel}>
+        <div
+          className={headerClass('settings-toggle-list', 'settings-toggle-list--plain')}
+          aria-label={i18n.header.viewOptionsLabel}
+        >
           <SettingsToggle
             label={i18n.header.showDiffMap}
             title={i18n.header.showDiffMapTitle}
@@ -174,16 +186,16 @@ export default function SettingsPopover({
             onClick={() => updateSetting('enableDiffIgnore', !settings.enableDiffIgnore)}
           />
           {settings.enableDiffIgnore && (
-            <div className="settings-subgroup">
+            <div className={headerClass('settings-subgroup')}>
               <div
-                className="similar-level-control"
+                className={headerClass('similar-level-control')}
                 role="radiogroup"
                 tabIndex={-1}
                 aria-label={i18n.header.enableSimilarDiffs}
                 onKeyDown={handleRadioGroupKeyDown}
               >
                 <span>{i18n.header.enableSimilarDiffs}</span>
-                <div className="similar-level-segmented">
+                <div className={headerClass('similar-level-segmented')}>
                   {SIMILAR_OPTIONS.map((option) => {
                     const active =
                       option === 'off'
@@ -196,7 +208,7 @@ export default function SettingsPopover({
                         role="radio"
                         aria-checked={active}
                         tabIndex={active ? 0 : -1}
-                        className={active ? 'active' : ''}
+                        className={headerClass(active && 'active')}
                         title={
                           option === 'off'
                             ? i18n.header.enableSimilarDiffsOffTitle
@@ -215,8 +227,8 @@ export default function SettingsPopover({
         </div>
       </fieldset>
 
-      <dl className="settings-shortcuts" aria-label={i18n.header.shortcutsLabel}>
-        <div className="settings-shortcuts__row">
+      <dl className={headerClass('settings-shortcuts')} aria-label={i18n.header.shortcutsLabel}>
+        <div className={headerClass('settings-shortcuts__row')}>
           <dt>{i18n.header.shortcutNavigate}</dt>
           <dd>
             <kbd title={`${navigationModifier} + ↑ / ↓`}>
@@ -225,7 +237,7 @@ export default function SettingsPopover({
           </dd>
         </div>
         {settings.enableDiffIgnore && (
-          <div className="settings-shortcuts__row">
+          <div className={headerClass('settings-shortcuts__row')}>
             <dt>{i18n.header.shortcutIgnore}</dt>
             <dd>
               <kbd>I</kbd>
@@ -251,14 +263,14 @@ function SettingsToggle({
   return (
     <button
       type="button"
-      className={`settings-toggle ${active ? 'active' : ''}`}
+      className={headerClass('settings-toggle', active && 'active')}
       title={title}
       aria-pressed={active}
       onClick={onClick}
     >
-      <span className="settings-toggle__label">{label}</span>
-      <span className="settings-toggle__switch" aria-hidden="true">
-        <span className="settings-toggle__switch-thumb" />
+      <span className={headerClass('settings-toggle__label')}>{label}</span>
+      <span className={headerClass('settings-toggle__switch')} aria-hidden="true">
+        <span className={headerClass('settings-toggle__switch-thumb')} />
       </span>
     </button>
   );

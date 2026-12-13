@@ -4,6 +4,7 @@ import {
   BrandLogoIcon,
   ClearDocumentsIcon,
   GithubIcon,
+  headerClass,
   LanguageIcon,
   SettingsSlidersIcon,
   SwapDocumentsIcon
@@ -140,31 +141,31 @@ export default function AppHeader({
   }
 
   return (
-    <header className={`app-toolbar ${open ? 'app-toolbar--settings-open' : ''}`}>
-      <h1 className="visually-hidden">DocDiff Pro</h1>
+    <header className={headerClass('app-toolbar', open && 'app-toolbar--settings-open')}>
+      <h1 className={headerClass('visually-hidden')}>DocDiff Pro</h1>
       <button
         type="button"
-        className={`brand-zone ${brandResetting ? 'is-resetting' : ''}`}
+        className={headerClass('brand-zone', brandResetting && 'is-resetting')}
         disabled={!canResetDocuments}
         aria-label={canResetDocuments ? i18n.header.newComparisonTitle : 'DocDiff Pro'}
         title={canResetDocuments ? i18n.header.newComparisonTitle : undefined}
         onClick={resetFromBrand}
       >
-        <span className="brand-logo-glow" aria-hidden="true">
+        <span className={headerClass('brand-logo-glow')} aria-hidden="true">
           <BrandLogoIcon />
         </span>
-        <span className="brand-text" aria-hidden="true">
-          <span className="brand-title">
-            DocDiff <span className="badge-pro">Pro</span>
+        <span className={headerClass('brand-text')} aria-hidden="true">
+          <span className={headerClass('brand-title')}>
+            DocDiff <span className={headerClass('badge-pro')}>Pro</span>
           </span>
         </span>
       </button>
 
-      <div ref={controlRef} className="header-actions">
+      <div ref={controlRef} className={headerClass('header-actions')}>
         {canSwapDocuments && (
           <button
             type="button"
-            className="toolbar-icon-button swap-documents-trigger"
+            className={headerClass('toolbar-icon-button', 'swap-documents-trigger')}
             aria-label={i18n.header.swapDocumentsTitle}
             title={i18n.header.swapDocumentsTitle}
             onClick={onSwapDocuments}
@@ -176,7 +177,7 @@ export default function AppHeader({
         {canResetDocuments && (
           <button
             type="button"
-            className="toolbar-icon-button clear-documents-trigger"
+            className={headerClass('toolbar-icon-button', 'clear-documents-trigger')}
             aria-label={i18n.header.clearDocumentsTitle}
             title={i18n.header.clearDocumentsTitle}
             onClick={() => {
@@ -188,10 +189,10 @@ export default function AppHeader({
           </button>
         )}
 
-        <div className={`settings-control ${open ? 'settings-control--open' : ''}`}>
+        <div className={headerClass('settings-control', open && 'settings-control--open')}>
           <button
             type="button"
-            className={`toolbar-icon-button settings-trigger ${open ? 'active' : ''}`}
+            className={headerClass('toolbar-icon-button', 'settings-trigger', open && 'active')}
             aria-label={i18n.header.compareSettingsAria}
             aria-expanded={open}
             aria-haspopup="dialog"
@@ -207,7 +208,7 @@ export default function AppHeader({
             }}
           >
             <SettingsSlidersIcon />
-            {!usingDefaults && <span className="settings-trigger__dot" aria-hidden="true" />}
+            {!usingDefaults && <span className={headerClass('settings-trigger__dot')} aria-hidden="true" />}
           </button>
 
           {open && (
@@ -223,7 +224,7 @@ export default function AppHeader({
 
         <button
           type="button"
-          className="toolbar-icon-button appearance-trigger"
+          className={headerClass('toolbar-icon-button', 'appearance-trigger')}
           aria-label={appearanceLabel}
           aria-describedby={appearanceStatusId}
           title={`${appearanceStatus} · ${appearanceLabel}`}
@@ -240,7 +241,7 @@ export default function AppHeader({
 
         <button
           type="button"
-          className="toolbar-icon-button language-trigger"
+          className={headerClass('toolbar-icon-button', 'language-trigger')}
           aria-label={`${i18n.header.languageLabel}: ${locale === 'en' ? i18n.header.chinese : i18n.header.english}`}
           title={`${i18n.header.languageLabel}: ${locale === 'en' ? i18n.header.chinese : i18n.header.english}`}
           onClick={() => {
@@ -253,7 +254,7 @@ export default function AppHeader({
 
         {showGithubLink && (
           <a
-            className="toolbar-icon-button github-link"
+            className={headerClass('toolbar-icon-button', 'github-link')}
             href={GITHUB_REPOSITORY_URL}
             aria-label={i18n.header.githubLabel}
             title={i18n.header.githubLabel}

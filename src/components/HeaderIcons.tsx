@@ -1,11 +1,19 @@
 import type { ColorScheme } from '@/utils/themeColor';
+import styles from './AppHeader.module.css';
+
+export function headerClass(...names: Array<string | false | null | undefined>): string {
+  return names
+    .filter((name): name is string => Boolean(name))
+    .map((name) => (styles[name] ? `${name} ${styles[name]}` : name))
+    .join(' ');
+}
 
 export function BrandLogoIcon() {
   return (
     <svg viewBox="0 0 32 32" fill="none">
-      <g className="brand-logo__document brand-logo__document--accent">
+      <g className={headerClass('brand-logo__document', 'brand-logo__document--accent')}>
         <rect
-          className="brand-logo__page brand-logo__page--accent"
+          className={headerClass('brand-logo__page', 'brand-logo__page--accent')}
           x="3"
           y="3"
           width="12"
@@ -14,15 +22,15 @@ export function BrandLogoIcon() {
           strokeWidth="1.5"
         />
         <path
-          className="brand-logo__line brand-logo__line--accent"
+          className={headerClass('brand-logo__line', 'brand-logo__line--accent')}
           d="M6 9h6M6 13h6M6 17h5"
           strokeWidth="1.5"
           strokeLinecap="round"
         />
       </g>
-      <g className="brand-logo__document brand-logo__document--revision">
+      <g className={headerClass('brand-logo__document', 'brand-logo__document--revision')}>
         <rect
-          className="brand-logo__page brand-logo__page--revision"
+          className={headerClass('brand-logo__page', 'brand-logo__page--revision')}
           x="17"
           y="3"
           width="12"
@@ -31,13 +39,13 @@ export function BrandLogoIcon() {
           strokeWidth="1.5"
         />
         <path
-          className="brand-logo__line brand-logo__line--revision"
+          className={headerClass('brand-logo__line', 'brand-logo__line--revision')}
           d="M20 9h6M20 13h6M20 17h5"
           strokeWidth="1.5"
           strokeLinecap="round"
         />
       </g>
-      <g className="brand-logo__plus">
+      <g className={headerClass('brand-logo__plus')}>
         <path d="M14 16h4" strokeWidth="2" strokeLinecap="round" />
         <path d="M16 14v4" strokeWidth="2" strokeLinecap="round" />
       </g>
@@ -48,7 +56,7 @@ export function BrandLogoIcon() {
 export function SwapDocumentsIcon() {
   return (
     <svg
-      className="session-action-icon"
+      className={headerClass('session-action-icon')}
       viewBox="0 0 24 24"
       aria-hidden="true"
       fill="none"
@@ -66,7 +74,7 @@ export function SwapDocumentsIcon() {
 export function ClearDocumentsIcon() {
   return (
     <svg
-      className="session-action-icon"
+      className={headerClass('session-action-icon')}
       viewBox="0 0 24 24"
       aria-hidden="true"
       fill="none"
@@ -84,7 +92,7 @@ export function ClearDocumentsIcon() {
 export function SettingsSlidersIcon() {
   return (
     <svg
-      className="settings-sliders-icon"
+      className={headerClass('settings-sliders-icon')}
       viewBox="0 0 24 24"
       aria-hidden="true"
       fill="none"
@@ -102,7 +110,7 @@ export function SettingsSlidersIcon() {
 export function AppearanceIcon({ followsSystem, appearance }: { followsSystem: boolean; appearance: ColorScheme }) {
   return (
     <svg
-      className="appearance-icon"
+      className={headerClass('appearance-icon')}
       viewBox="0 0 24 24"
       aria-hidden="true"
       fill="none"
@@ -112,7 +120,7 @@ export function AppearanceIcon({ followsSystem, appearance }: { followsSystem: b
       strokeLinejoin="round"
     >
       {followsSystem && (
-        <g className="appearance-icon__system">
+        <g className={headerClass('appearance-icon__system')}>
           <rect x="2.5" y="3.5" width="19" height="13.5" rx="2" />
           <path d="M12 17v3.5m-4 0h8" />
         </g>
@@ -136,15 +144,23 @@ export function AppearanceIcon({ followsSystem, appearance }: { followsSystem: b
 
 export function LanguageIcon({ isEnglish }: { isEnglish: boolean }) {
   return (
-    <svg className={`language-icon ${isEnglish ? 'is-en' : ''}`} viewBox="0 0 24 24" aria-hidden="true" fill="none">
-      <text className="language-icon__symbol language-icon__symbol--zh" x="1.2" y="12">
+    <svg
+      className={headerClass('language-icon', isEnglish && 'is-en')}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+    >
+      <text className={headerClass('language-icon__symbol', 'language-icon__symbol--zh')} x="1.2" y="12">
         中
       </text>
-      <path className="language-icon__corner language-icon__corner--top" d="M16 4L19.5 4Q21 4 21 5.5L21 8" />
-      <text className="language-icon__symbol language-icon__symbol--en" x="12.2" y="22">
+      <path
+        className={headerClass('language-icon__corner', 'language-icon__corner--top')}
+        d="M16 4L19.5 4Q21 4 21 5.5L21 8"
+      />
+      <text className={headerClass('language-icon__symbol', 'language-icon__symbol--en')} x="12.2" y="22">
         A
       </text>
-      <path className="language-icon__corner" d="M8 20L4.5 20Q3 20 3 18.5L3 16" />
+      <path className={headerClass('language-icon__corner')} d="M8 20L4.5 20Q3 20 3 18.5L3 16" />
     </svg>
   );
 }
@@ -152,7 +168,7 @@ export function LanguageIcon({ isEnglish }: { isEnglish: boolean }) {
 export function GithubIcon() {
   return (
     <svg
-      className="github-icon"
+      className={headerClass('github-icon')}
       viewBox="0 0 24 24"
       aria-hidden="true"
       fill="none"
