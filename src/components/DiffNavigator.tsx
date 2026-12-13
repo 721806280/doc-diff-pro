@@ -5,6 +5,14 @@ import { IgnoredDiffModal, LayoutNoiseModal } from '@/components/ReviewModals';
 import type { DocumentPair } from '@/types/document';
 import { getReviewNavigationModifier } from '@/utils/diffReview';
 import { DIFF_KINDS, formatComparisonSummary } from '@/utils/comparisonSummary';
+import styles from './DiffNavigator.module.css';
+
+function navClass(...names: Array<string | false | null | undefined>): string {
+  return names
+    .filter((name): name is string => Boolean(name))
+    .map((name) => (styles[name] ? `${name} ${styles[name]}` : name))
+    .join(' ');
+}
 
 type DiffNavigatorProps = {
   summary: DiffSummary;
@@ -27,8 +35,7 @@ type DiffNavigatorProps = {
 };
 
 /**
- * Memoized because the app re-renders on every scroll frame to place the
- * difference popover; the navigator only changes with the review state.
+ * Memoized so unrelated app state updates do not re-render the navigator.
  */
 export default memo(function DiffNavigator({
   summary,
@@ -74,14 +81,14 @@ export default memo(function DiffNavigator({
   const exportButton = (
     <button
       type="button"
-      className="btn-action-nav navigator-export"
+      className={navClass('btn-action-nav', 'navigator-export')}
       title={i18n.diffNavigator.exportPdfHint}
       aria-label={preparingPdf ? i18n.diffNavigator.preparingPdf : undefined}
       aria-busy={preparingPdf}
       disabled={!canExportPdf || preparingPdf}
       onClick={onExportPdf}
     >
-      <span className="btn-action-nav__icon" aria-hidden="true">
+      <span className={navClass('btn-action-nav__icon')} aria-hidden="true">
         <svg
           width="12"
           height="12"
@@ -95,20 +102,24 @@ export default memo(function DiffNavigator({
           <path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
         </svg>
       </span>
-      <span className="btn-action-nav__label">{i18n.diffNavigator.exportPdf}</span>
+      <span className={navClass('btn-action-nav__label')}>{i18n.diffNavigator.exportPdf}</span>
     </button>
   );
 
   return (
     <>
-      <div className={`floating-navigator${summary.total === 0 ? ' floating-navigator--no-diffs' : ''}`}>
-        <div className="navigator-summary">
-          <div className="summary-strip">
-            <span className="summary-chip similarity" title={i18n.diffNavigator.similarityTitle}>
+      <div className={navClass('floating-navigator', summary.total === 0 && 'floating-navigator--no-diffs')}>
+        <div className={navClass('navigator-summary')}>
+          <div className={navClass('summary-strip')}>
+            <span className={navClass('summary-chip', 'similarity')} title={i18n.diffNavigator.similarityTitle}>
               {i18n.diffNavigator.similarity} <strong>{similarity}</strong>
             </span>
             <span
-              className={`summary-chip total ${summary.total === 0 ? (limited ? 'limited' : 'clean') : activeDiffCount === 0 ? 'muted' : 'alert'}`}
+              className={navClass(
+                'summary-chip',
+                'total',
+                summary.total === 0 ? (limited ? 'limited' : 'clean') : activeDiffCount === 0 ? 'muted' : 'alert'
+              )}
             >
               {differenceCount}
             </span>
@@ -120,7 +131,7 @@ export default memo(function DiffNavigator({
                   <button
                     key={kind}
                     type="button"
-                    className={`summary-chip kind-filter ${kind}`}
+                    className={navClass('summary-chip', 'kind-filter', kind)}
                     aria-pressed={selected}
                     disabled={summary[kind] === 0}
                     title={selected ? i18n.diffNavigator.clearFilterTitle : i18n.diffNavigator.filterByKindTitle(label)}
@@ -133,7 +144,7 @@ export default memo(function DiffNavigator({
             {summary.layoutNoiseFiltered > 0 && (
               <button
                 type="button"
-                className={`summary-chip layout-noise ${layoutOpen ? 'active' : ''}`}
+                className={navClass('summary-chip', 'layout-noise', layoutOpen && 'active')}
                 title={i18n.diffNavigator.layoutNoiseTitle}
                 aria-expanded={layoutOpen}
                 aria-haspopup="dialog"
@@ -141,7 +152,7 @@ export default memo(function DiffNavigator({
               >
                 <span>{i18n.diffNavigator.layoutNoiseFiltered(summary.layoutNoiseFiltered)}</span>
                 <svg
-                  className="summary-chip__chevron"
+                  className={navClass('summary-chip__chevron')}
                   width="10"
                   height="10"
                   viewBox="0 0 24 24"
@@ -159,7 +170,7 @@ export default memo(function DiffNavigator({
             {ignoredCount > 0 && (
               <button
                 type="button"
-                className={`summary-chip ignored ${ignoredOpen ? 'active' : ''}`}
+                className={navClass('summary-chip', 'ignored', ignoredOpen && 'active')}
                 title={i18n.diffNavigator.ignoredDetailsTitle}
                 aria-expanded={ignoredOpen}
                 aria-haspopup="dialog"
@@ -167,7 +178,7 @@ export default memo(function DiffNavigator({
               >
                 <span>{i18n.diffNavigator.ignoredDiffs(ignoredCount)}</span>
                 <svg
-                  className="summary-chip__chevron"
+                  className={navClass('summary-chip__chevron')}
                   width="10"
                   height="10"
                   viewBox="0 0 24 24"
@@ -186,54 +197,54 @@ export default memo(function DiffNavigator({
         </div>
 
         {summary.total > 0 && activeDiffCount > 0 ? (
-          <div className="navigator-controls">
+          <div className={navClass('navigator-controls')}>
             <div
-              className="diff-progress"
+              className={navClass('diff-progress')}
               role="progressbar"
               aria-label={i18n.diffNavigator.currentPositionAria(activeDiffIndex, activeDiffCount)}
               aria-valuemin={activeDiffIndex > 0 ? 1 : 0}
               aria-valuemax={activeDiffCount}
               aria-valuenow={activeDiffIndex}
             >
-              <div className="diff-progress-meta">
-                <span className="diff-progress-index">
-                  <span className="diff-progress-label">{i18n.diffNavigator.difference}</span>
-                  <span className="diff-progress-count">
+              <div className={navClass('diff-progress-meta')}>
+                <span className={navClass('diff-progress-index')}>
+                  <span className={navClass('diff-progress-label')}>{i18n.diffNavigator.difference}</span>
+                  <span className={navClass('diff-progress-count')}>
                     {activeDiffIndex}
-                    <span className="slash">/</span>
+                    <span className={navClass('slash')}>/</span>
                     {activeDiffCount}
                   </span>
                 </span>
                 <strong>{progressPercent}%</strong>
               </div>
-              <div className="diff-progress-track">
-                <div className="diff-progress-bar" style={{ width: `${progressPercent}%` }} />
+              <div className={navClass('diff-progress-track')}>
+                <div className={navClass('diff-progress-bar')} style={{ width: `${progressPercent}%` }} />
               </div>
             </div>
-            <div className="nav-triggers">
+            <div className={navClass('nav-triggers')}>
               <button
-                className="btn-action-nav btn-action-nav--previous"
+                className={navClass('btn-action-nav', 'btn-action-nav--previous')}
                 title={i18n.diffNavigator.shortcutTitle(i18n.diffNavigator.previous, `${navigationModifier} + ↑`)}
                 aria-keyshortcuts="Alt+ArrowUp"
                 onClick={onPrevious}
                 disabled={!canPrevious}
               >
-                <span className="btn-action-nav__icon" aria-hidden="true">
+                <span className={navClass('btn-action-nav__icon')} aria-hidden="true">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
                     <polyline points="15 18 9 12 15 6" />
                   </svg>
                 </span>
-                <span className="btn-action-nav__label">{i18n.diffNavigator.previous}</span>
+                <span className={navClass('btn-action-nav__label')}>{i18n.diffNavigator.previous}</span>
               </button>
               <button
-                className="btn-action-nav btn-action-nav--next"
+                className={navClass('btn-action-nav', 'btn-action-nav--next')}
                 title={i18n.diffNavigator.shortcutTitle(i18n.diffNavigator.next, `${navigationModifier} + ↓`)}
                 aria-keyshortcuts="Alt+ArrowDown"
                 onClick={onNext}
                 disabled={!canNext}
               >
-                <span className="btn-action-nav__label">{i18n.diffNavigator.next}</span>
-                <span className="btn-action-nav__icon" aria-hidden="true">
+                <span className={navClass('btn-action-nav__label')}>{i18n.diffNavigator.next}</span>
+                <span className={navClass('btn-action-nav__icon')} aria-hidden="true">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
                     <polyline points="9 18 15 12 9 6" />
                   </svg>
@@ -243,9 +254,9 @@ export default memo(function DiffNavigator({
             </div>
           </div>
         ) : (
-          <div className="navigator-idle-actions">
+          <div className={navClass('navigator-idle-actions')}>
             {summary.total > 0 && (
-              <div className="ignored-empty">
+              <div className={navClass('ignored-empty')}>
                 <span>
                   {diffKindFilter ? i18n.diffNavigator.allFilteredDiffsIgnored : i18n.diffNavigator.allDiffsIgnored}
                 </span>

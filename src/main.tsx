@@ -4,7 +4,6 @@ import './styles/fonts.css';
 import './styles/overlays.css';
 import './styles/app-shell.css';
 import './styles/app-header.css';
-import './styles/diff-navigator.css';
 import './styles/document-pane.css';
 import './styles/review-modals.css';
 import './styles/image-preview.css';
