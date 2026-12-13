@@ -3,6 +3,11 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '@/i18n';
 import { useDialog } from '@/hooks/useDialog';
 import type { IgnoredDiffItem, LayoutNoiseItem, SimilarDiffItem } from '@/types/diff';
+import similarStyles from './SimilarDiffModal.module.css';
+
+function similarClass(...names: string[]): string {
+  return names.map((name) => (similarStyles[name] ? `${name} ${similarStyles[name]}` : name)).join(' ');
+}
 
 function CloseIcon() {
   return (
@@ -234,26 +239,26 @@ export function SimilarDiffModal({
   });
   return createPortal(
     <div
-      className="similar-diff-overlay"
+      className={similarClass('similar-diff-overlay')}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <section
         ref={panelRef}
-        className="similar-diff-panel"
+        className={similarClass('similar-diff-panel')}
         role="dialog"
         aria-modal="true"
         aria-labelledby="similar-diff-dialog-title"
       >
-        <div className="similar-diff-panel__head">
-          <div className="similar-diff-panel__title">
+        <div className={similarClass('similar-diff-panel__head')}>
+          <div className={similarClass('similar-diff-panel__title')}>
             <strong id="similar-diff-dialog-title">{i18n.diffNavigator.batchProcessTitle}</strong>
             <span>{i18n.diffNavigator.similarDiffs(items.length)}</span>
           </div>
           <button
             type="button"
-            className="similar-diff-close"
+            className={similarClass('similar-diff-close')}
             aria-label={i18n.diffNavigator.closeDetails}
             title={i18n.diffNavigator.closeDetails}
             onClick={onClose}
@@ -261,8 +266,8 @@ export function SimilarDiffModal({
             <CloseIcon />
           </button>
         </div>
-        <div className="similar-diff-current">
-          <label className="similar-diff-check">
+        <div className={similarClass('similar-diff-current')}>
+          <label className={similarClass('similar-diff-check')}>
             <input
               type="checkbox"
               aria-label={i18n.diffNavigator.selectCurrentDiff}
@@ -271,18 +276,20 @@ export function SimilarDiffModal({
             />
             <span />
           </label>
-          <div className="similar-diff-body">
-            <div className="similar-diff-meta">
-              <span className="similar-diff-current-label">{i18n.diffNavigator.similarCurrentLabel}</span>
-              <span className="similar-diff-index">#{current.index}</span>
+          <div className={similarClass('similar-diff-body')}>
+            <div className={similarClass('similar-diff-meta')}>
+              <span className={similarClass('similar-diff-current-label')}>
+                {i18n.diffNavigator.similarCurrentLabel}
+              </span>
+              <span className={similarClass('similar-diff-index')}>#{current.index}</span>
             </div>
-            <Preview item={current} className="similar-diff-preview" />
+            <Preview item={current} className={similarClass('similar-diff-preview')} />
           </div>
         </div>
-        <ul className="similar-diff-list">
+        <ul className={similarClass('similar-diff-list')}>
           {items.map((item) => (
-            <li key={item.id} className={`is-${item.kind}`}>
-              <label className="similar-diff-check">
+            <li key={item.id} className={similarClass(`is-${item.kind}`)}>
+              <label className={similarClass('similar-diff-check')}>
                 <input
                   type="checkbox"
                   aria-label={i18n.diffNavigator.selectSimilarDiff(item.index)}
@@ -291,26 +298,26 @@ export function SimilarDiffModal({
                 />
                 <span />
               </label>
-              <div className="similar-diff-body">
-                <div className="similar-diff-meta">
-                  <span className="similar-diff-index">#{item.index}</span>
-                  <span className={`similar-diff-kind kind-${item.kind}`}>
+              <div className={similarClass('similar-diff-body')}>
+                <div className={similarClass('similar-diff-meta')}>
+                  <span className={similarClass('similar-diff-index')}>#{item.index}</span>
+                  <span className={similarClass('similar-diff-kind', `kind-${item.kind}`)}>
                     {i18n.diffNavigator.ignoredDiffKind[item.kind]}
                   </span>
-                  <span className="similar-diff-score">
+                  <span className={similarClass('similar-diff-score')}>
                     {i18n.diffNavigator.similarScore(formatter.format(item.similarity))}
                   </span>
                 </div>
-                <Preview item={item} className="similar-diff-preview" />
+                <Preview item={item} className={similarClass('similar-diff-preview')} />
               </div>
-              <button type="button" className="similar-diff-locate" onClick={() => onLocate(item.id)}>
+              <button type="button" className={similarClass('similar-diff-locate')} onClick={() => onLocate(item.id)}>
                 {i18n.diffNavigator.viewSimilarDiff}
               </button>
             </li>
           ))}
         </ul>
-        <div className="similar-diff-footer">
-          <span className="similar-diff-selected">
+        <div className={similarClass('similar-diff-footer')}>
+          <span className={similarClass('similar-diff-selected')}>
             {i18n.diffNavigator.selectedSimilar(selected.size, allIds.length)}
           </span>
           <button
@@ -322,7 +329,7 @@ export function SimilarDiffModal({
           </button>
           <button
             type="button"
-            className="primary"
+            className={similarClass('primary')}
             disabled={selected.size === 0}
             onClick={() => onIgnore(Array.from(selected))}
           >
