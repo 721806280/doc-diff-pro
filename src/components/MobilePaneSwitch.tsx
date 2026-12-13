@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { I18nMessages } from '@/i18n/messages';
 import { handleRadioGroupKeyDown } from '@/utils/radioGroup';
+import styles from './MobilePaneSwitch.module.css';
 
 type Pane = 'A' | 'B';
 
@@ -22,7 +23,7 @@ export default memo(function MobilePaneSwitch({
 }) {
   return (
     <div
-      className="mobile-pane-switch"
+      className={`mobile-pane-switch ${styles.switch}`}
       role="radiogroup"
       tabIndex={-1}
       aria-label={i18n.documentPane.mobileViewLabel}
@@ -35,7 +36,7 @@ export default memo(function MobilePaneSwitch({
           role="radio"
           data-pane={pane}
           tabIndex={pane === activePane ? 0 : -1}
-          className={`mobile-pane-switch__option ${pane === 'A' ? 'is-original' : 'is-revised'} ${pane === activePane ? 'active' : ''}`}
+          className={`mobile-pane-switch__option ${styles.option} ${pane === 'A' ? `is-original ${styles.original}` : `is-revised ${styles.revised}`} ${pane === activePane ? `active ${styles.active}` : ''}`}
           aria-checked={pane === activePane}
           onClick={() => onChange(pane)}
         >
