@@ -1,4 +1,4 @@
-.diff-map {
+.map {
   position: relative;
   align-self: stretch;
   width: 8px;
@@ -7,16 +7,17 @@
   margin: 44px 0 5px;
   border-radius: 999px;
 }
-.diff-map.is-collapsed {
+
+.map.collapsed {
   width: 1px;
   flex-basis: 1px;
 }
 
-.diff-map.is-collapsed::before {
+.map.collapsed::before {
   display: none;
 }
 
-.diff-map::before {
+.map::before {
   content: '';
   position: absolute;
   inset: 0 auto 0 50%;
@@ -26,7 +27,7 @@
   transform: translateX(-50%);
 }
 
-.diff-map__marker {
+.marker {
   position: absolute;
   left: 50%;
   z-index: 1;
@@ -41,7 +42,7 @@
   transform: translate(-50%, -50%);
 }
 
-.diff-map__marker span {
+.marker span {
   width: 6px;
   height: 4px;
   display: block;
@@ -56,20 +57,20 @@
     opacity 0.16s ease;
 }
 
-.diff-map__marker.is-inserted span {
+.marker.inserted span {
   background: var(--ins-focus);
 }
 
-.diff-map__marker.is-deleted span {
+.marker.deleted span {
   background: var(--del-focus);
 }
 
-.diff-map__marker.is-ignored span {
+.marker.ignored span {
   opacity: 0.28;
 }
 
-.diff-map__marker:hover span,
-.diff-map__marker.is-active span {
+.marker:hover span,
+.marker.active span {
   width: 10px;
   height: 6px;
   opacity: 1;
@@ -78,33 +79,33 @@
     0 1px 5px rgba(15, 23, 42, 0.24);
 }
 
-.diff-map__marker.is-active {
+.marker.active {
   z-index: 2;
 }
 
 /* Dense documents stack markers on top of each other, so whichever one the
    pointer or keyboard is on has to win the paint order. */
-.diff-map__marker:hover,
-.diff-map__marker:focus-visible {
+.marker:hover,
+.marker:focus-visible {
   z-index: 3;
 }
 
-.diff-map__marker:focus-visible {
+.marker:focus-visible {
   outline: none;
 }
 
-.diff-map__marker:focus-visible span {
+.marker:focus-visible span {
   box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 @media (max-width: 820px) {
-  .diff-map {
+  .map {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .diff-map__marker span {
+  .marker span {
     transition: none !important;
   }
 }

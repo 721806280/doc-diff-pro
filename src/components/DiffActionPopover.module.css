@@ -1,4 +1,4 @@
-.diff-action-popover {
+.popover {
   position: fixed;
   z-index: var(--z-diff-action-popover);
   display: inline-flex;
@@ -19,7 +19,7 @@
 
 /* The arrow keeps pointing at the difference even when the popover has slid
    sideways to avoid covering text, so it tracks a per-placement offset. */
-.diff-action-popover::after {
+.popover::after {
   content: '';
   position: absolute;
   left: var(--diff-action-arrow, 50%);
@@ -32,40 +32,40 @@
   transform: translateX(-50%) rotate(45deg);
 }
 
-.diff-action-popover--above::after {
+.above::after {
   bottom: -5px;
   border-right-width: 1px;
   border-bottom-width: 1px;
 }
 
-.diff-action-popover--below::after {
+.below::after {
   top: -5px;
   border-left-width: 1px;
   border-top-width: 1px;
 }
 
-.diff-action-popover.ignored {
+.popover.ignored {
   border-color: var(--accent-border-strong);
   background: linear-gradient(180deg, var(--popup-surface), var(--accent-soft)), var(--bg-panel-solid);
 }
 
-.diff-action-popover.ignored::after {
+.popover.ignored::after {
   border-color: var(--accent-border-strong);
   background: linear-gradient(135deg, var(--popup-surface-soft), var(--accent-soft)), var(--bg-panel-solid);
 }
 
-.diff-action-popover__rail {
+.rail {
   align-self: stretch;
   width: 3px;
   border-radius: 999px;
   background: linear-gradient(180deg, var(--warning), var(--warning-strong));
 }
 
-.diff-action-popover.ignored .diff-action-popover__rail {
+.popover.ignored .rail {
   background: var(--gradient-accent);
 }
 
-.diff-action-popover__label {
+.label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -82,7 +82,7 @@
   white-space: nowrap;
 }
 
-.diff-action-popover__label-dot {
+.labelDot {
   width: 5px;
   height: 5px;
   border-radius: 999px;
@@ -90,7 +90,7 @@
   opacity: 0.5;
 }
 
-.diff-action-popover__button {
+.button {
   position: relative;
   z-index: 1;
   display: inline-flex;
@@ -113,13 +113,13 @@
     box-shadow 0.16s ease;
 }
 
-.diff-action-popover__button--main {
+.buttonMain {
   border-color: var(--warning-border);
   background: var(--warning-soft);
   color: var(--warning-strong);
 }
 
-.diff-action-popover__button--similar {
+.buttonSimilar {
   gap: 4px;
   padding-right: 5px;
   border-color: var(--accent-border);
@@ -127,42 +127,42 @@
   color: var(--accent-strong);
 }
 
-.diff-action-popover.ignored .diff-action-popover__button--main {
+.popover.ignored .buttonMain {
   border-color: var(--accent-border);
   background: var(--accent-soft);
   color: var(--accent-strong);
 }
 
-.diff-action-popover__button:hover {
+.button:hover {
   box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.02);
 }
 
-.diff-action-popover__button--main:hover {
+.buttonMain:hover {
   border-color: var(--warning-border-strong);
   background: var(--warning-soft-strong);
 }
 
-.diff-action-popover__button--similar:hover,
-.diff-action-popover.ignored .diff-action-popover__button--main:hover {
+.buttonSimilar:hover,
+.popover.ignored .buttonMain:hover {
   border-color: var(--accent-border-strong);
   background: var(--accent-soft-strong);
 }
 
-.diff-action-popover__button:focus-visible {
+.button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--warning-glow);
 }
 
-.diff-action-popover__button--similar:focus-visible,
-.diff-action-popover.ignored .diff-action-popover__button--main:focus-visible {
+.buttonSimilar:focus-visible,
+.popover.ignored .buttonMain:focus-visible {
   box-shadow: var(--popup-focus-ring);
 }
 
-.diff-action-popover__button-text {
+.buttonText {
   min-width: 0;
 }
 
-.diff-action-popover__count {
+.count {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
@@ -178,11 +178,11 @@
   line-height: 1;
 }
 
-.diff-action-popover__button--similar:hover .diff-action-popover__count {
+.buttonSimilar:hover .count {
   background: rgba(var(--accent-rgb), 0.2);
 }
 
-.diff-action-popover__icon {
+.icon {
   width: 12px;
   height: 12px;
   display: inline-flex;
@@ -190,31 +190,31 @@
   justify-content: center;
 }
 
-.diff-action-popover__icon svg {
+.icon svg {
   width: 12px;
   height: 12px;
 }
 
 @media (max-width: 520px) {
-  .diff-action-popover {
+  .popover {
     gap: 5px;
     min-height: 40px;
     max-width: calc(100vw - 18px);
     padding: 4px;
   }
 
-  .diff-action-popover__label {
+  .label {
     display: none;
   }
 
-  .diff-action-popover__button {
+  .button {
     min-height: 36px;
     padding-inline: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .diff-action-popover {
+  .popover {
     animation: none !important;
   }
 }

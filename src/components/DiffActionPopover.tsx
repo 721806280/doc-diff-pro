@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { I18nMessages } from '@/i18n/messages';
 import type { DiffActionPosition } from '@/types/diff';
 import type { PlacementSize } from '@/utils/diffActionPlacement';
+import styles from './DiffActionPopover.module.css';
 
 export default function DiffActionPopover({
   open,
@@ -58,23 +59,23 @@ export default function DiffActionPopover({
       ref={report}
       role="group"
       aria-label={label}
-      className={`diff-action-popover diff-action-popover--${position.side} ${ignored ? 'ignored' : ''}`}
+      className={`diff-action-popover ${styles.popover} diff-action-popover--${position.side} ${position.side === 'above' ? styles.above : styles.below} ${ignored ? `ignored ${styles.ignored}` : ''}`}
       style={{ top: position.top, left: position.left, '--diff-action-arrow': `${position.arrow}px` } as CSSProperties}
     >
-      <span className="diff-action-popover__rail" aria-hidden="true" />
-      <span className="diff-action-popover__label">
-        <span className="diff-action-popover__label-dot" aria-hidden="true" />
+      <span className={`diff-action-popover__rail ${styles.rail}`} aria-hidden="true" />
+      <span className={`diff-action-popover__label ${styles.label}`}>
+        <span className={`diff-action-popover__label-dot ${styles.labelDot}`} aria-hidden="true" />
         {label}
       </span>
       <button
         type="button"
-        className="diff-action-popover__button diff-action-popover__button--main"
+        className={`diff-action-popover__button ${styles.button} diff-action-popover__button--main ${styles.buttonMain}`}
         title={actionTitle}
         aria-label={actionTitle}
         aria-keyshortcuts="I"
         onClick={ignored ? onRestore : onIgnore}
       >
-        <span className="diff-action-popover__icon" aria-hidden="true">
+        <span className={`diff-action-popover__icon ${styles.icon}`} aria-hidden="true">
           {ignored ? (
             <svg
               viewBox="0 0 24 24"
@@ -103,19 +104,19 @@ export default function DiffActionPopover({
             </svg>
           )}
         </span>
-        <span className="diff-action-popover__button-text">
+        <span className={`diff-action-popover__button-text ${styles.buttonText}`}>
           {ignored ? i18n.diffNavigator.unignoreHere : i18n.diffNavigator.ignoreHere}
         </span>
       </button>
       {!ignored && similarCount > 0 && (
         <button
           type="button"
-          className="diff-action-popover__button diff-action-popover__button--similar"
+          className={`diff-action-popover__button ${styles.button} diff-action-popover__button--similar ${styles.buttonSimilar}`}
           title={i18n.diffNavigator.similarDiffsTitle(similarCount)}
           aria-label={i18n.diffNavigator.similarDiffsTitle(similarCount)}
           onClick={onShowSimilar}
         >
-          <span className="diff-action-popover__icon" aria-hidden="true">
+          <span className={`diff-action-popover__icon ${styles.icon}`} aria-hidden="true">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -129,8 +130,10 @@ export default function DiffActionPopover({
               <path d="M5 5l14 14" />
             </svg>
           </span>
-          <span className="diff-action-popover__button-text">{i18n.diffNavigator.similarDiffsLabel}</span>
-          <span className="diff-action-popover__count">{similarCount}</span>
+          <span className={`diff-action-popover__button-text ${styles.buttonText}`}>
+            {i18n.diffNavigator.similarDiffsLabel}
+          </span>
+          <span className={`diff-action-popover__count ${styles.count}`}>{similarCount}</span>
         </button>
       )}
     </div>,

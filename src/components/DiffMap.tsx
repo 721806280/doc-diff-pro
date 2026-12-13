@@ -1,6 +1,7 @@
 import { memo, type KeyboardEvent } from 'react';
 import type { I18nMessages } from '@/i18n/messages';
 import type { DiffMapItem } from '@/types/diff';
+import styles from './DiffMap.module.css';
 
 /**
  * The marker the given key moves to, or `null` when the key is not a
@@ -24,8 +25,7 @@ function nextMarker(key: string, position: number, total: number): number | null
 }
 
 /**
- * Memoized because the app re-renders on every scroll frame to place the
- * difference popover, and the map only changes with the review state.
+ * Memoized so unrelated app state updates do not re-render dense marker lists.
  */
 export default memo(function DiffMap({
   items,
@@ -63,7 +63,7 @@ export default memo(function DiffMap({
 
   return (
     <div
-      className={`diff-map ${collapsed ? 'is-collapsed' : ''}`}
+      className={`diff-map ${styles.map} ${collapsed ? `is-collapsed ${styles.collapsed}` : ''}`}
       role="toolbar"
       aria-orientation="vertical"
       aria-label={i18n.diffNavigator.diffMapLabel}
@@ -77,7 +77,7 @@ export default memo(function DiffMap({
               type="button"
               data-diff-index={item.index}
               tabIndex={position === tabStop ? 0 : -1}
-              className={`diff-map__marker is-${item.kind} ${item.index === currentIndex ? 'is-active' : ''} ${ignoredIndices.has(item.index) ? 'is-ignored' : ''}`}
+              className={`diff-map__marker ${styles.marker} is-${item.kind} ${item.kind === 'inserted' ? styles.inserted : item.kind === 'deleted' ? styles.deleted : ''} ${item.index === currentIndex ? `is-active ${styles.active}` : ''} ${ignoredIndices.has(item.index) ? `is-ignored ${styles.ignored}` : ''}`}
               style={{ top: `${item.position}%` }}
               title={label}
               aria-label={label}
