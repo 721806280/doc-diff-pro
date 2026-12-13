@@ -1,7 +1,7 @@
 import { createEmptyGraphicsReport } from '@/services/docxGraphics';
 import { createEmptyImageComparisonSummary } from '@/utils/textDiffCore';
 import { act, StrictMode } from 'react';
-import { waitFor } from '@testing-library/dom';
+import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import type { ParsedDocx } from '@/services/docxParser';
