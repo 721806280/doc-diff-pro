@@ -3,7 +3,15 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '@/i18n';
 import { useDialog } from '@/hooks/useDialog';
 import type { IgnoredDiffItem, LayoutNoiseItem, SimilarDiffItem } from '@/types/diff';
+import modalStyles from './ReviewModals.module.css';
 import similarStyles from './SimilarDiffModal.module.css';
+
+function modalClass(...names: Array<string | false | null | undefined>): string {
+  return names
+    .filter((name): name is string => Boolean(name))
+    .map((name) => (modalStyles[name] ? `${name} ${modalStyles[name]}` : name))
+    .join(' ');
+}
 
 function similarClass(...names: string[]): string {
   return names.map((name) => (similarStyles[name] ? `${name} ${similarStyles[name]}` : name)).join(' ');
@@ -65,26 +73,26 @@ export function IgnoredDiffModal({
   if (!visible) return null;
   return createPortal(
     <div
-      className="ignored-diff-overlay"
+      className={modalClass('ignored-diff-overlay')}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <section
         ref={panelRef}
-        className="ignored-diff-panel"
+        className={modalClass('ignored-diff-panel')}
         role="dialog"
         aria-modal="true"
         aria-labelledby="ignored-diff-dialog-title"
       >
-        <div className="ignored-diff-panel__head">
-          <div className="ignored-diff-panel__title">
+        <div className={modalClass('ignored-diff-panel__head')}>
+          <div className={modalClass('ignored-diff-panel__title')}>
             <strong id="ignored-diff-dialog-title">{i18n.diffNavigator.ignoredDetailsTitle}</strong>
             <span>{i18n.diffNavigator.ignoredDiffs(items.length)}</span>
           </div>
           <button
             type="button"
-            className="ignored-diff-close"
+            className={modalClass('ignored-diff-close')}
             aria-label={i18n.diffNavigator.closeDetails}
             title={i18n.diffNavigator.closeDetails}
             onClick={onClose}
@@ -92,30 +100,30 @@ export function IgnoredDiffModal({
             <CloseIcon />
           </button>
         </div>
-        <ul className="ignored-diff-list">
+        <ul className={modalClass('ignored-diff-list')}>
           {items.map((item) => (
-            <li key={item.id} className={`is-${item.kind}`}>
-              <div className="ignored-diff-meta">
-                <span className="ignored-diff-index">#{item.index}</span>
-                <span className={`ignored-diff-kind kind-${item.kind}`}>
+            <li key={item.id} className={modalClass(`is-${item.kind}`)}>
+              <div className={modalClass('ignored-diff-meta')}>
+                <span className={modalClass('ignored-diff-index')}>#{item.index}</span>
+                <span className={modalClass('ignored-diff-kind', `kind-${item.kind}`)}>
                   {i18n.diffNavigator.ignoredDiffKind[item.kind]}
                 </span>
               </div>
-              <Preview item={item} className="ignored-diff-preview" />
-              <div className="ignored-diff-row-actions">
+              <Preview item={item} className={modalClass('ignored-diff-preview')} />
+              <div className={modalClass('ignored-diff-row-actions')}>
                 <button type="button" onClick={() => onLocate(item.id)}>
                   {i18n.diffNavigator.viewSimilarDiff}
                 </button>
-                <button type="button" className="restore" onClick={() => onRestore(item.id)}>
+                <button type="button" className={modalClass('restore')} onClick={() => onRestore(item.id)}>
                   {i18n.diffNavigator.unignoreHere}
                 </button>
               </div>
             </li>
           ))}
         </ul>
-        <div className="ignored-diff-footer">
+        <div className={modalClass('ignored-diff-footer')}>
           <span>{i18n.diffNavigator.ignoredSelectedCount(items.length)}</span>
-          <button type="button" className="ignored-diff-restore-all" onClick={onRestoreAll}>
+          <button type="button" className={modalClass('ignored-diff-restore-all')} onClick={onRestoreAll}>
             {i18n.diffNavigator.restoreIgnored}
           </button>
         </div>
@@ -143,26 +151,28 @@ export function LayoutNoiseModal({
   if (!visible) return null;
   return createPortal(
     <div
-      className="layout-noise-overlay"
+      className={modalClass('layout-noise-overlay')}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <section
         ref={panelRef}
-        className="layout-noise-panel"
+        className={modalClass('layout-noise-panel')}
         role="dialog"
         aria-modal="true"
         aria-labelledby="layout-noise-dialog-title"
       >
-        <div className="layout-noise-panel__head">
-          <div className="layout-noise-panel__title-group">
+        <div className={modalClass('layout-noise-panel__head')}>
+          <div className={modalClass('layout-noise-panel__title-group')}>
             <strong id="layout-noise-dialog-title">{i18n.diffNavigator.layoutNoiseDetailsTitle}</strong>
-            <span className="layout-noise-total">{i18n.diffNavigator.layoutNoiseDetailsCount(total)}</span>
+            <span className={modalClass('layout-noise-total')}>
+              {i18n.diffNavigator.layoutNoiseDetailsCount(total)}
+            </span>
           </div>
           <button
             type="button"
-            className="layout-noise-panel__close"
+            className={modalClass('layout-noise-panel__close')}
             aria-label={i18n.diffNavigator.closeDetails}
             title={i18n.diffNavigator.closeDetails}
             onClick={onClose}
@@ -170,24 +180,26 @@ export function LayoutNoiseModal({
             <CloseIcon />
           </button>
         </div>
-        <ul className="layout-noise-list">
+        <ul className={modalClass('layout-noise-list')}>
           {items.map((item, index) => (
-            <li key={`${item.side}-${item.reason}-${index}`} className={`is-${item.side}`}>
-              <div className="layout-noise-meta">
-                <span className={`layout-noise-badge layout-noise-side side-${item.side}`}>
+            <li key={`${item.side}-${item.reason}-${index}`} className={modalClass(`is-${item.side}`)}>
+              <div className={modalClass('layout-noise-meta')}>
+                <span className={modalClass('layout-noise-badge', 'layout-noise-side', `side-${item.side}`)}>
                   {i18n.diffNavigator.layoutNoiseSide[item.side]}
                 </span>
-                <span className={`layout-noise-badge layout-noise-reason reason-${item.reason}`}>
+                <span className={modalClass('layout-noise-badge', 'layout-noise-reason', `reason-${item.reason}`)}>
                   {i18n.diffNavigator.layoutNoiseReason[item.reason]}
                 </span>
                 {item.source === 'native' && (
-                  <span className="layout-noise-badge layout-noise-source">
+                  <span className={modalClass('layout-noise-badge', 'layout-noise-source')}>
                     {i18n.diffNavigator.layoutNoiseSource.native}
                   </span>
                 )}
-                {item.count > 1 && <span className="layout-noise-badge layout-noise-count">x{item.count}</span>}
+                {item.count > 1 && (
+                  <span className={modalClass('layout-noise-badge', 'layout-noise-count')}>x{item.count}</span>
+                )}
               </div>
-              <p className="layout-noise-text">{item.text}</p>
+              <p className={modalClass('layout-noise-text')}>{item.text}</p>
             </li>
           ))}
         </ul>
@@ -367,24 +379,24 @@ export function ConfirmModal({
   if (!open) return null;
   return createPortal(
     <div
-      className="confirm-dialog-overlay"
+      className={modalClass('confirm-dialog-overlay')}
       onClick={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}
     >
       <section
         ref={panelRef}
-        className="confirm-dialog-panel"
+        className={modalClass('confirm-dialog-panel')}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-message"
       >
-        <div className="confirm-dialog-head">
+        <div className={modalClass('confirm-dialog-head')}>
           <strong id="confirm-dialog-title">{title}</strong>
           <button
             type="button"
-            className="confirm-dialog-close"
+            className={modalClass('confirm-dialog-close')}
             aria-label={i18n.diffNavigator.closeDetails}
             title={i18n.diffNavigator.closeDetails}
             onClick={onCancel}
@@ -392,11 +404,11 @@ export function ConfirmModal({
             <CloseIcon />
           </button>
         </div>
-        <p id="confirm-dialog-message" className="confirm-dialog-message">
+        <p id="confirm-dialog-message" className={modalClass('confirm-dialog-message')}>
           {message}
         </p>
         <div
-          className="confirm-dialog-actions"
+          className={modalClass('confirm-dialog-actions')}
           onKeyDown={(event) => {
             if (event.key === 'ArrowRight' && document.activeElement === cancelRef.current) {
               event.preventDefault();
@@ -407,10 +419,10 @@ export function ConfirmModal({
             }
           }}
         >
-          <button ref={cancelRef} type="button" className="confirm-dialog-cancel" onClick={onCancel}>
+          <button ref={cancelRef} type="button" className={modalClass('confirm-dialog-cancel')} onClick={onCancel}>
             {cancelLabel}
           </button>
-          <button ref={confirmRef} type="button" className="confirm-dialog-confirm" onClick={onConfirm}>
+          <button ref={confirmRef} type="button" className={modalClass('confirm-dialog-confirm')} onClick={onConfirm}>
             {confirmLabel}
           </button>
         </div>
