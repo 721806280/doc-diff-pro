@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react';
 import type { I18nMessages } from '@/i18n/messages';
 import type { OrientationAction, ResolvedImageView } from '@/utils/imageViewport';
+import styles from './ImagePreviewModal.module.css';
+
+export function previewClass(...names: Array<string | false | null | undefined>): string {
+  return names
+    .filter((name): name is string => Boolean(name))
+    .map((name) => (styles[name] ? `${name} ${styles[name]}` : name))
+    .join(' ');
+}
 
 type ImagePreviewToolbarProps = {
   copy: I18nMessages['imagePreview'];
@@ -50,9 +58,9 @@ export function ImagePreviewToolbar({
   onToggleLink
 }: ImagePreviewToolbarProps) {
   return (
-    <footer className="image-preview-footer">
-      <div className="image-preview-toolbar" role="group" aria-label={copy.tools}>
-        <div className="image-preview-zoom" role="group" aria-label={copy.zoom}>
+    <footer className={previewClass('image-preview-footer')}>
+      <div className={previewClass('image-preview-toolbar')} role="group" aria-label={copy.tools}>
+        <div className={previewClass('image-preview-zoom')} role="group" aria-label={copy.zoom}>
           <button type="button" aria-label={copy.zoomIn} title={copy.zoomIn} disabled={!canZoomIn} onClick={onZoomIn}>
             <PreviewIcon name="zoomIn" />
           </button>
@@ -77,7 +85,7 @@ export function ImagePreviewToolbar({
             <PreviewIcon name="actualSize" />
           </button>
         </div>
-        <div className="image-preview-orientation" role="group" aria-label={copy.orientation}>
+        <div className={previewClass('image-preview-orientation')} role="group" aria-label={copy.orientation}>
           <button
             type="button"
             aria-label={copy.rotateLeft}
@@ -122,7 +130,7 @@ export function ImagePreviewToolbar({
           </button>
           <button
             type="button"
-            className="image-preview-reset"
+            className={previewClass('image-preview-reset')}
             aria-label={copy.resetView}
             title={copy.resetHint + ' (Home)'}
             aria-keyshortcuts="Home"
@@ -144,10 +152,10 @@ export function ImagePreviewToolbar({
             <PreviewIcon name={overlay ? 'columns' : 'difference'} />
           </button>
         )}
-        <div className="image-preview-actions">
+        <div className={previewClass('image-preview-actions')}>
           <button
             type="button"
-            className="image-preview-fit"
+            className={previewClass('image-preview-fit')}
             aria-label={copy.fit}
             title={copy.fit}
             aria-keyshortcuts="0"
@@ -159,7 +167,7 @@ export function ImagePreviewToolbar({
           {canCompare && !overlay && (
             <button
               type="button"
-              className="image-preview-link"
+              className={previewClass('image-preview-link')}
               aria-label={copy.linkViews}
               aria-pressed={linked}
               title={linked ? copy.unlinkHint : copy.linkHint}
@@ -172,7 +180,7 @@ export function ImagePreviewToolbar({
         </div>
         {similarity}
       </div>
-      <span className="image-preview-sr-only" id="image-preview-keyboard-help">
+      <span className={previewClass('image-preview-sr-only')} id="image-preview-keyboard-help">
         {copy.keyboardHint}
       </span>
     </footer>

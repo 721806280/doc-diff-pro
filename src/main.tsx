@@ -6,7 +6,6 @@ import './styles/app-shell.css';
 import './styles/app-header.css';
 import './styles/document-pane.css';
 import './styles/review-modals.css';
-import './styles/image-preview.css';
 import './styles/react.css';
 import App from './App';
 import AppErrorBoundary from './components/AppErrorBoundary';

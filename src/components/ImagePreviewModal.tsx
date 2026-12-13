@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ImagePreviewToolbar, PreviewIcon } from '@/components/ImagePreviewToolbar';
+import { ImagePreviewToolbar, previewClass, PreviewIcon } from '@/components/ImagePreviewToolbar';
 import { IMAGE_PREVIEW_NARROW_QUERY } from '@/config/breakpoints';
 import { useDialog } from '@/hooks/useDialog';
 import { useImageDifference } from '@/hooks/useImageDifference';
@@ -335,16 +335,16 @@ export default function ImagePreviewModal({
   const similarityHelpId = useId();
   const similarity =
     canCompare && similarityPercent !== null ? (
-      <span className="image-preview-similarity">
+      <span className={previewClass('image-preview-similarity')}>
         <button
           type="button"
-          className="image-preview-similarity-trigger"
+          className={previewClass('image-preview-similarity-trigger')}
           aria-label={copy.similarity + ' ' + similarityPercent}
           aria-describedby={similarityHelpId}
         >
           <strong>{similarityPercent}</strong>
         </button>
-        <span className="image-preview-tooltip" role="tooltip" id={similarityHelpId}>
+        <span className={previewClass('image-preview-tooltip')} role="tooltip" id={similarityHelpId}>
           {copy.similarityHint}
         </span>
       </span>
@@ -352,7 +352,7 @@ export default function ImagePreviewModal({
 
   return createPortal(
     <div
-      className="image-preview-overlay"
+      className={previewClass('image-preview-overlay')}
       onFocus={(event) => {
         const side = canvasSide(event.target);
         if (side && !overlay) setActive(side);
@@ -391,18 +391,18 @@ export default function ImagePreviewModal({
     >
       <section
         ref={panel}
-        className={
-          'image-preview-panel' +
-          (canCompare ? ' is-comparison' : ' is-single') +
-          (canCompare && !overlay && !linked ? ' is-independent' : '')
-        }
+        className={previewClass(
+          'image-preview-panel',
+          canCompare ? 'is-comparison' : 'is-single',
+          canCompare && !overlay && !linked && 'is-independent'
+        )}
         style={panelStyle}
         role="dialog"
         aria-modal="true"
         aria-label={overlay ? copy.difference : canCompare ? copy.title : i18n.documentPane.imagePreviewTitle}
         aria-describedby={notice ? 'image-preview-notice' : undefined}
       >
-        <div className="image-preview-panes">
+        <div className={previewClass('image-preview-panes')}>
           {sides.map((side) => {
             const source = images[side];
             const image = renderImage(side);
@@ -410,18 +410,19 @@ export default function ImagePreviewModal({
             const ready = Boolean(source?.src) && imageReady(side);
             return (
               <section
-                className={'image-preview-pane' + (active === side ? ' is-active' : '')}
+                className={previewClass('image-preview-pane', active === side && 'is-active')}
                 data-side={side}
                 key={side}
                 aria-label={overlay ? copy.difference : i18n.app.documents[side].title}
               >
-                <header className="image-preview-source">
+                <header className={previewClass('image-preview-source')}>
                   {(canCompare || preview.compared) && (
                     <span
-                      className={
-                        'image-preview-source-label' +
-                        (overlay ? ' is-difference' : canCompare ? '' : ' image-preview-status is-' + preview.kind)
-                      }
+                      className={previewClass(
+                        'image-preview-source-label',
+                        overlay ? 'is-difference' : !canCompare && 'image-preview-status',
+                        !overlay && !canCompare && `is-${preview.kind}`
+                      )}
                     >
                       {canCompare
                         ? overlay
@@ -433,21 +434,21 @@ export default function ImagePreviewModal({
                     </span>
                   )}
                   <h2
-                    className="image-preview-filename"
+                    className={previewClass('image-preview-filename')}
                     title={fileNames[side] + (ready && source ? `\n${source.width} × ${source.height}` : '')}
                   >
                     {fileNames[side]}
                   </h2>
                   {ready && source && source.width > 0 && source.height > 0 && (
-                    <span className="image-preview-dimensions">
+                    <span className={previewClass('image-preview-dimensions')}>
                       {source.width} × {source.height}
                     </span>
                   )}
                   {side === controlsSide && (
-                    <div className="image-preview-header-actions">
+                    <div className={previewClass('image-preview-header-actions')}>
                       <button
                         type="button"
-                        className="image-preview-close"
+                        className={previewClass('image-preview-close')}
                         aria-label={i18n.diffNavigator.closeDetails}
                         title={i18n.diffNavigator.closeDetails}
                         onClick={onClose}
@@ -458,7 +459,7 @@ export default function ImagePreviewModal({
                   )}
                 </header>
                 {notice && (
-                  <p className="image-preview-notice" id="image-preview-notice" role="status">
+                  <p className={previewClass('image-preview-notice')} id="image-preview-notice" role="status">
                     {notice}
                   </p>
                 )}
@@ -466,11 +467,11 @@ export default function ImagePreviewModal({
                   ref={(node) => {
                     canvases.current[side] = node;
                   }}
-                  className={
-                    'image-preview-canvas' +
-                    (dragging === side ? ' is-dragging' : '') +
-                    (overlay ? ' is-difference' : '')
-                  }
+                  className={previewClass(
+                    'image-preview-canvas',
+                    dragging === side && 'is-dragging',
+                    overlay && 'is-difference'
+                  )}
                   data-side={side}
                   role="group"
                   aria-label={(overlay ? copy.difference : i18n.app.documents[side].title) + ' · ' + copy.canvas}
@@ -484,7 +485,7 @@ export default function ImagePreviewModal({
                   onLostPointerCapture={endPointer}
                 >
                   {overlay && differenceState === 'error' ? (
-                    <div className="image-preview-empty" role="status">
+                    <div className={previewClass('image-preview-empty')} role="status">
                       <PreviewIcon name="image" />
                       <strong>{copy.differenceError}</strong>
                       <button type="button" onClick={toggleDifference}>
@@ -494,7 +495,7 @@ export default function ImagePreviewModal({
                   ) : source?.src && loadState[side] !== 'error' ? (
                     <>
                       {(overlay ? differenceState === 'loading' : loadState[side] === 'loading') && (
-                        <div className="image-preview-loading" role="status">
+                        <div className={previewClass('image-preview-loading')} role="status">
                           {overlay ? copy.differenceLoading : copy.loading}
                         </div>
                       )}
@@ -504,7 +505,7 @@ export default function ImagePreviewModal({
                             ref={(node) => {
                               differenceCanvas.current = node;
                             }}
-                            className="image-preview-image image-preview-difference-canvas"
+                            className={previewClass('image-preview-image', 'image-preview-difference-canvas')}
                             role="img"
                             aria-label={copy.differenceHint}
                             style={imageStyle(image, view, ready)}
@@ -512,7 +513,7 @@ export default function ImagePreviewModal({
                         </>
                       ) : (
                         <img
-                          className="image-preview-image"
+                          className={previewClass('image-preview-image')}
                           src={source.src}
                           alt={source.alt || i18n.documentPane.embeddedImageAlt}
                           draggable={false}
@@ -523,13 +524,13 @@ export default function ImagePreviewModal({
                       )}
                     </>
                   ) : (
-                    <div className="image-preview-empty">
+                    <div className={previewClass('image-preview-empty')}>
                       <PreviewIcon name="image" />
                       <strong>{emptyMessage(side)}</strong>
                     </div>
                   )}
                   {zoomFeedback === side && (
-                    <span className="image-preview-scale-overlay" role="status" aria-live="polite">
+                    <span className={previewClass('image-preview-scale-overlay')} role="status" aria-live="polite">
                       {Math.round(view.scale * 100)}%
                     </span>
                   )}
