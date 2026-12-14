@@ -107,13 +107,14 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 
 /** IHDR is mandated to be the first chunk, so its offsets are fixed. */
 function readPngHeader(bytes: Uint8Array): ImageHeader | null {
-  if (!matchesSignature(bytes, 0, PNG_SIGNATURE)) return null;
+  if (bytes.length < 24 || !matchesSignature(bytes, 0, PNG_SIGNATURE)) return null;
   if (!matchesAscii(bytes, 12, 'IHDR')) return null;
 
   return header('png', readUint32BE(bytes, 16), readUint32BE(bytes, 20));
 }
 
 function readGifHeader(bytes: Uint8Array): ImageHeader | null {
+  if (bytes.length < 10) return null;
   if (!matchesAscii(bytes, 0, 'GIF87a') && !matchesAscii(bytes, 0, 'GIF89a')) return null;
 
   return header('gif', readUint16LE(bytes, 6), readUint16LE(bytes, 8));
@@ -143,18 +144,25 @@ function readJpegHeader(bytes: Uint8Array): ImageHeader | null {
     }
 
     const marker = bytes[offset + 1] ?? 0;
-    // 0xFF padding before a marker, and the standalone markers that carry no
-    // payload to skip over.
-    if (marker === 0xff || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
+    // Consecutive 0xFF bytes are fill padding before the real marker byte;
+    // advance by 1 so the trailing 0xFF stays paired with the marker that follows.
+    if (marker === 0xff) {
+      offset += 1;
+      continue;
+    }
+    // Standalone markers carry no length or payload to skip over.
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
       offset += 2;
       continue;
     }
 
     if (isJpegFrameMarker(marker)) {
       // Segment layout: length (2), sample precision (1), height (2), width (2).
+      if (offset + 8 >= bytes.length) return null;
       return header('jpeg', readUint16BE(bytes, offset + 7), readUint16BE(bytes, offset + 5));
     }
 
+    if (offset + 3 >= bytes.length) return null;
     const segmentLength = readUint16BE(bytes, offset + 2);
     // A segment's length field counts itself, so anything under two bytes would
     // leave the offset standing still.
@@ -177,12 +185,13 @@ function readWebpHeader(bytes: Uint8Array): ImageHeader | null {
   if (!matchesAscii(bytes, 0, 'RIFF') || !matchesAscii(bytes, 8, 'WEBP')) return null;
 
   if (matchesAscii(bytes, 12, 'VP8X')) {
+    if (bytes.length < 30) return null;
     // Extended format: the canvas size, stored less one, 24 bits each.
     return header('webp', readUint24LE(bytes, 24) + 1, readUint24LE(bytes, 27) + 1);
   }
 
   if (matchesAscii(bytes, 12, 'VP8L')) {
-    if (bytes[20] !== 0x2f) return null;
+    if (bytes.length < 25 || bytes[20] !== 0x2f) return null;
     // 14 bits of width-1 then 14 bits of height-1, packed little-endian across
     // the four bytes that follow the signature byte.
     const packed = readUint32LE(bytes, 21);
@@ -192,7 +201,7 @@ function readWebpHeader(bytes: Uint8Array): ImageHeader | null {
   if (matchesAscii(bytes, 12, 'VP8 ')) {
     // Lossy: a 3-byte frame tag, then the keyframe start code, then the
     // dimensions in the low 14 bits of each 16-bit field.
-    if (!matchesSignature(bytes, 23, [0x9d, 0x01, 0x2a])) return null;
+    if (bytes.length < 30 || !matchesSignature(bytes, 23, [0x9d, 0x01, 0x2a])) return null;
     return header('webp', readUint16LE(bytes, 26) & 0x3fff, readUint16LE(bytes, 28) & 0x3fff);
   }
 
@@ -206,13 +215,14 @@ function readWebpHeader(bytes: Uint8Array): ImageHeader | null {
  * down, which says nothing about how large the image is.
  */
 function readBmpHeader(bytes: Uint8Array): ImageHeader | null {
-  if (!matchesAscii(bytes, 0, 'BM')) return null;
+  if (bytes.length < 18 || !matchesAscii(bytes, 0, 'BM')) return null;
 
   const dibHeaderSize = readUint32LE(bytes, 14);
   if (dibHeaderSize === 12) {
+    if (bytes.length < 22) return null;
     return header('bmp', readUint16LE(bytes, 18), readUint16LE(bytes, 20));
   }
-  if (dibHeaderSize < 40) return null;
+  if (dibHeaderSize < 40 || bytes.length < 26) return null;
 
   return header('bmp', readInt32LE(bytes, 18), Math.abs(readInt32LE(bytes, 22)));
 }

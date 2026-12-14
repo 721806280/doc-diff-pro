@@ -143,8 +143,21 @@ describe('readImageHeader', () => {
 
   it('skips JPEG fill bytes and standalone markers while walking to the frame', () => {
     const withPadding = new Uint8Array([0xff, 0xd8, 0xff, 0xff, 0xff, 0xd0, ...jpeg(320, 200).slice(2)]);
+    // Two consecutive 0xFF bytes directly before SOF0 (one fill byte + marker prefix).
+    const oddFillBeforeFrame = new Uint8Array([
+      0xff,
+      0xd8,
+      0xff,
+      0xff,
+      0xc0,
+      ...uint16BE(11),
+      8,
+      ...uint16BE(240),
+      ...uint16BE(360)
+    ]);
 
     expect(readImageHeader(withPadding)).toEqual({ format: 'jpeg', width: 320, height: 200 });
+    expect(readImageHeader(oddFillBeforeFrame)).toEqual({ format: 'jpeg', width: 360, height: 240 });
   });
 
   it('reads GIF dimensions for both signature versions', () => {
@@ -179,8 +192,16 @@ describe('readImageHeader', () => {
   it('rejects payloads that are not images, or are truncated before the dimensions', () => {
     expect(readImageHeader(new Uint8Array(0))).toBeNull();
     expect(readImageHeader(new Uint8Array([0x00, 0x01, 0x02, 0x03]))).toBeNull();
-    expect(readImageHeader(png(1024, 768).slice(0, 18))).toBeNull();
-    expect(readImageHeader(gif(16, 32).slice(0, 7))).toBeNull();
+    expect(readImageHeader(png(1024, 768).slice(0, 23))).toBeNull();
+    expect(readImageHeader(gif(16, 32).slice(0, 9))).toBeNull();
+    expect(readImageHeader(jpeg(640, 480).slice(0, -1))).toBeNull();
+    expect(readImageHeader(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00]))).toBeNull();
+    expect(readImageHeader(webpExtended(4000, 3000).slice(0, 26))).toBeNull();
+    expect(readImageHeader(webpLossless(300, 200).slice(0, 22))).toBeNull();
+    expect(readImageHeader(webpLossy(96, 64).slice(0, 27))).toBeNull();
+    expect(readImageHeader(bmp(200, 100).slice(0, 16))).toBeNull();
+    expect(readImageHeader(bmp(20, 10, 12).slice(0, 20))).toBeNull();
+    expect(readImageHeader(bmp(200, 100, 40).slice(0, 24))).toBeNull();
   });
 
   it('rejects a PNG whose first chunk is not IHDR', () => {

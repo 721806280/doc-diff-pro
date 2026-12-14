@@ -37,6 +37,15 @@ describe('semantic text differences', () => {
     expect(diffs[1]?.semanticLabel).toBe('链接: 无链接; 下标');
   });
 
+  it('combines line-break and hyperlink differences at the same offset instead of overwriting', () => {
+    const original = track('<p>a<br>b</p>');
+    const revised = track('<p><a href="https://example.com">a b</a></p>');
+    const diffs = enrichSemanticDiffs([[0, 'a b']], original.mapping, revised.mapping, DEFAULT_SEMANTIC_LABELS, true);
+
+    const breakChange = diffs.find((diff) => diff[0] === -1 && diff[1] === ' ');
+    expect(breakChange?.semanticLabel).toBe('Line break; Link: No link');
+  });
+
   it('leaves formatting and text edits to the existing text comparison', () => {
     const original = track('<p><strong>old</strong></p>');
     const revised = track('<p><em>new</em></p>');

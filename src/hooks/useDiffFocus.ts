@@ -1,7 +1,8 @@
-import { useCallback, useEffect, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { PaneSide } from '@/types/document';
 import type { DiffElementIndex, DiffElementGroup } from '@/utils/diffElementIndex';
 import { clearReviewClass, diffReviewId, firstReviewElement, setReviewClass } from '@/utils/diffReview';
+import { useLatestRef } from './useLatestRef';
 
 /** Fraction of the viewport height kept above a focused difference. */
 const FOCUS_VIEWPORT_OFFSET = 0.28;
@@ -101,12 +102,27 @@ export function useDiffFocus({
     ]
   );
 
+  const latestFocusDiff = useLatestRef(focusDiff);
+  const previousTableHintResolver = useRef(resolveTableHintFor);
+
   useEffect(() => {
     const index = latestCurrentDiff.current;
     if (hasComparisonResult && index > 0 && indexVersion > 0) {
-      focusDiff(index, 'auto', preferredDiffActionElement.current);
+      latestFocusDiff.current(index, 'auto', preferredDiffActionElement.current);
     }
-  }, [focusDiff, hasComparisonResult, indexVersion, latestCurrentDiff, preferredDiffActionElement]);
+  }, [hasComparisonResult, indexVersion, latestCurrentDiff, latestFocusDiff, preferredDiffActionElement]);
+
+  // Re-evaluate table hint markers when table-hint settings change without
+  // re-scrolling the viewport away from where the user is currently reading.
+  useEffect(() => {
+    if (previousTableHintResolver.current === resolveTableHintFor) return;
+    previousTableHintResolver.current = resolveTableHintFor;
+    const index = latestCurrentDiff.current;
+    if (!hasComparisonResult || index <= 0 || indexVersion === 0) return;
+    clearTableHintMarkers();
+    const group = diffIndex.current.get(diffReviewId(index));
+    if (group) resolveTableHintFor(index, group);
+  }, [clearTableHintMarkers, diffIndex, hasComparisonResult, indexVersion, latestCurrentDiff, resolveTableHintFor]);
 
   useEffect(() => {
     if (!hasComparisonResult || indexVersion === 0) return;

@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiffElementGroup, DiffElementIndex } from '@/utils/diffElementIndex';
+import * as tableAlignment from '@/utils/tableAlignment';
 import { useTableStructureHint } from './useTableStructureHint';
 
 /**
@@ -173,5 +174,40 @@ describe('useTableStructureHint', () => {
     expect(view.result.current.hint).toBeNull();
     expect(view.result.current.open).toBe(false);
     expect(view.paneB.querySelectorAll('.table-structure-diff')).toHaveLength(0);
+  });
+
+  it('reuses cached table alignment within the same index version and closes an open tip when disabled', () => {
+    const scene = buildScene();
+    const alignSpy = vi.spyOn(tableAlignment, 'alignDocumentTables');
+    const view = renderHook(
+      ({ enabled, indexVersion }) =>
+        useTableStructureHint({
+          enabled,
+          ignoreSpaces: true,
+          ignoreFullHalfWidth: true,
+          indexVersion,
+          diffIndex: { current: scene.index },
+          paneA: { current: scene.paneA },
+          paneB: { current: scene.paneB }
+        }),
+      { initialProps: { enabled: true, indexVersion: 1 } }
+    );
+
+    act(() => view.result.current.resolveFor(1, scene.group));
+    act(() => view.result.current.resolveFor(1, scene.group));
+    expect(alignSpy).toHaveBeenCalledTimes(1);
+
+    act(() => view.result.current.show());
+    expect(view.result.current.open).toBe(true);
+
+    view.rerender({ enabled: false, indexVersion: 1 });
+    act(() => view.result.current.resolveFor(1, scene.group));
+    expect(view.result.current.open).toBe(false);
+    expect(view.result.current.hint).toBeNull();
+
+    view.rerender({ enabled: true, indexVersion: 2 });
+    act(() => view.result.current.resolveFor(1, scene.group));
+    expect(alignSpy).toHaveBeenCalledTimes(2);
+    alignSpy.mockRestore();
   });
 });

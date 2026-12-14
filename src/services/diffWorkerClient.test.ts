@@ -539,6 +539,44 @@ describe('diffWorkerClient', () => {
     ]);
   });
 
+  it('cancels a worker request via AbortSignal and terminates the worker only when idle', async () => {
+    const workers = installFakeWorker();
+    const { createTextDiffsAsync } = await import('./diffWorkerClient');
+
+    const firstController = new AbortController();
+    const secondController = new AbortController();
+    const first = createTextDiffsAsync(side('a'), side('b'), 'char', firstController.signal);
+    const second = createTextDiffsAsync(side('c'), side('d'), 'char', secondController.signal);
+
+    // Aborting one request while a sibling is still pending must not terminate the shared worker.
+    firstController.abort();
+    await expect(first).rejects.toThrow('Diff request canceled');
+    expect(workers[0]!.terminate).not.toHaveBeenCalled();
+
+    // Aborting the last remaining request terminates the idle worker.
+    secondController.abort();
+    await expect(second).rejects.toThrow('Diff request canceled');
+    expect(workers[0]!.terminate).toHaveBeenCalledTimes(1);
+    expect(mocks.createTextDiffs).not.toHaveBeenCalled();
+
+    // Already-aborted signals reject immediately without spawning a worker.
+    await expect(createTextDiffsAsync(side('x'), side('y'), 'char', secondController.signal)).rejects.toThrow(
+      'Diff request canceled'
+    );
+    expect(workers).toHaveLength(1);
+  });
+
+  it('cancels a main-thread fallback via AbortSignal before running createTextDiffs', async () => {
+    vi.stubGlobal('Worker', undefined);
+    const { createTextDiffsAsync } = await import('./diffWorkerClient');
+    const controller = new AbortController();
+    const pending = createTextDiffsAsync(side('a'), side('b'), 'char', controller.signal);
+    controller.abort();
+
+    await expect(pending).rejects.toThrow('Diff request canceled');
+    expect(mocks.createTextDiffs).not.toHaveBeenCalled();
+  });
+
   it('allows cancellation when no request or worker exists', async () => {
     const { cancelPendingTextDiffs } = await import('./diffWorkerClient');
 

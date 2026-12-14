@@ -185,4 +185,23 @@ describe('documentText utilities', () => {
     expect(text).toContain('1. Kept');
     expect(body.querySelectorAll('.mammoth-list-number')).toHaveLength(0);
   });
+
+  it('separates h6 headings and blockquotes with block boundaries', () => {
+    const { boundaries, text } = buildTextMapping(
+      bodyFromHtml('<h6>Subheading</h6><blockquote>Quoted clause</blockquote><p>After</p>')
+    );
+    const blocks: string[] = [];
+    let start = 0;
+    for (const boundary of boundaries) {
+      blocks.push(text.slice(start, boundary));
+      start = boundary;
+    }
+    blocks.push(text.slice(start));
+
+    expect(blocks.map((block) => block.replace(/\n/g, '').trim()).filter(Boolean)).toEqual([
+      'Subheading',
+      'Quoted clause',
+      'After'
+    ]);
+  });
 });

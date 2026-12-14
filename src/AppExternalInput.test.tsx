@@ -130,6 +130,34 @@ describe('React app external document input', () => {
     expect(errorEvents).toHaveLength(1);
   });
 
+  it('emits cleared once with the previous session meta only when replacing existing documents', async () => {
+    mocks.parseDocx.mockResolvedValue(parsed('<p>content</p>'));
+    await renderApp();
+    const api = window.DocDiffPro!;
+    const clearedEvents: Array<{ meta?: { bizId?: string } }> = [];
+    api.on('cleared', (event) => clearedEvents.push(event));
+
+    // Initial load into an empty session should not emit a spurious cleared event.
+    await act(async () => {
+      await api.loadDocuments({
+        baseline: externalFile('first-a.docx'),
+        revised: externalFile('first-b.docx'),
+        meta: { bizId: 'session-1' }
+      });
+    });
+    expect(clearedEvents).toEqual([]);
+
+    // Replacing both sides emits cleared once carrying the outgoing session's meta.
+    await act(async () => {
+      await api.loadDocuments({
+        baseline: externalFile('second-a.docx'),
+        revised: externalFile('second-b.docx'),
+        meta: { bizId: 'session-2' }
+      });
+    });
+    expect(clearedEvents).toEqual([{ meta: { bizId: 'session-1' } }]);
+  });
+
   async function renderApp(): Promise<void> {
     const { default: App } = await import('./App');
     root = createRoot(host!);

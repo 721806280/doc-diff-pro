@@ -1,6 +1,6 @@
 import type { DiffGranularity, DiffSummary, DiffTuple } from '@/types/diff';
 import { applyDiffMarkup } from './diffMarkup';
-import { buildTextMapping, collapseWhitespace, normalizeText, type TextMapping } from './documentText';
+import { prepareTextTrack, type TextMapping } from './documentText';
 import {
   alignDocumentTables,
   directRowCells,
@@ -8,20 +8,20 @@ import {
   normalizeStructureText,
   type TableAlignmentEntry
 } from './tableAlignment';
-import { createTextDiffs } from './textDiffCompute';
+import { commonPrefixLength, commonSuffixLength, createTextDiffs } from './textDiffCompute';
 import {
+  assignDiffGroupIds,
   DIFF_DELETE,
+  DIFF_ELEMENT_SELECTOR,
   DIFF_EQUAL,
   DIFF_INSERT,
   IMAGE_DIFF_ATTRIBUTE,
   LINE_BREAK_DIFF_ATTRIBUTE,
   SEMANTIC_DIFF_ATTRIBUTE,
   estimateEditDistance,
-  parseDiffId,
-  summarizeDiffs
+  parseDiffId
 } from './textDiffCore';
 
-const DIFF_ELEMENT_SELECTOR = 'ins[data-diff-id], del[data-diff-id]';
 const BODY_BLOCK_SELECTOR = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, div, section, article';
 const MAX_SCOPE_DISTANCE = 3;
 const MAX_MAIN_THREAD_CELL_DIFF_LENGTH = 2048;
@@ -523,7 +523,7 @@ function repairPairedRowCells(
 
     const originalId = fullCellDiffId(originalCell, 'del');
     const revisedId = fullCellDiffId(revisedCell, 'ins');
-    const changed = prepareCellText(originalCell, options).text !== prepareCellText(revisedCell, options).text;
+    const changed = prepareTextTrack(originalCell, options).text !== prepareTextTrack(revisedCell, options).text;
     if (changed || (!originalId && revisedId) || (!revisedId && originalId)) {
       const id =
         originalId ??
@@ -555,8 +555,8 @@ function remarkCellDifference(
       .forEach(unwrapDiffElement);
   });
 
-  const originalTrack = prepareCellText(originalCell, options);
-  const revisedTrack = prepareCellText(revisedCell, options);
+  const originalTrack = prepareTextTrack(originalCell, options);
+  const revisedTrack = prepareTextTrack(revisedCell, options);
   const diffs = createCellRepairDiff(originalTrack, revisedTrack, options.granularity);
   assignRepairGroupIds(diffs, id, nextRepairGroupId);
 
@@ -578,12 +578,7 @@ function createCellRepairDiff(original: TextMapping, revised: TextMapping, granu
 }
 
 function assignRepairGroupIds(diffs: DiffTuple[], firstId: string, nextRepairGroupId: () => string): void {
-  summarizeDiffs(
-    diffs,
-    'char',
-    diffs.reduce((length, [operation, text]) => length + (operation === DIFF_INSERT ? 0 : text.length), 0),
-    diffs.reduce((length, [operation, text]) => length + (operation === DIFF_DELETE ? 0 : text.length), 0)
-  );
+  assignDiffGroupIds(diffs, 'char');
 
   const ids = new Map<string, string>();
   diffs.forEach((diff) => {
@@ -597,41 +592,14 @@ function assignRepairGroupIds(diffs: DiffTuple[], firstId: string, nextRepairGro
   });
 }
 
-function prepareCellText(cell: HTMLTableCellElement, options: DiffGroupRefinementOptions): TextMapping {
-  const mapping = buildTextMapping(cell);
-  const track = options.ignoreSpaces ? collapseWhitespace(mapping) : mapping;
-  return {
-    text: normalizeText(track.text, options.ignoreFullHalfWidth, false),
-    mapping: track.mapping,
-    boundaries: track.boundaries
-  };
-}
-
 /**
  * A minimal prefix/deleted/inserted/suffix diff for a cell too large to diff
  * precisely on the main thread. Exported for direct testing of its surrogate
  * handling.
  */
 export function createSingleSpanDiff(original: string, revised: string): DiffTuple[] {
-  let prefixLength = 0;
-  const sharedLength = Math.min(original.length, revised.length);
-  while (prefixLength < sharedLength && original[prefixLength] === revised[prefixLength]) prefixLength++;
-
-  let suffixLength = 0;
-  while (
-    suffixLength < sharedLength - prefixLength &&
-    original[original.length - suffixLength - 1] === revised[revised.length - suffixLength - 1]
-  ) {
-    suffixLength++;
-  }
-
-  // The scan compares UTF-16 code units, so a boundary can land between the two
-  // halves of a surrogate pair whose second half differs (one emoji edited into
-  // another). Slicing there would leave a lone surrogate — a replacement glyph —
-  // in the equal run and its mate in the change. Step each boundary back off the
-  // seam so whole code points stay together.
-  if (prefixLength > 0 && isHighSurrogate(original.charCodeAt(prefixLength - 1))) prefixLength--;
-  if (suffixLength > 0 && isLowSurrogate(original.charCodeAt(original.length - suffixLength))) suffixLength--;
+  const prefixLength = commonPrefixLength(original, revised);
+  const suffixLength = commonSuffixLength(original, revised, prefixLength);
 
   const diffs: DiffTuple[] = [];
   const prefix = original.slice(0, prefixLength);
@@ -643,14 +611,6 @@ export function createSingleSpanDiff(original: string, revised: string): DiffTup
   if (inserted) diffs.push([DIFF_INSERT, inserted]);
   if (suffix) diffs.push([DIFF_EQUAL, suffix]);
   return diffs;
-}
-
-function isHighSurrogate(code: number): boolean {
-  return code >= 0xd800 && code <= 0xdbff;
-}
-
-function isLowSurrogate(code: number): boolean {
-  return code >= 0xdc00 && code <= 0xdfff;
 }
 
 function unwrapDiffElement(element: HTMLElement): void {
@@ -677,7 +637,7 @@ function completeChangedRowMarkup(row: HTMLTableRowElement, tag: 'ins' | 'del'):
 }
 
 function wrapUnmarkedText(container: HTMLElement, tag: 'ins' | 'del', id: string): void {
-  const walker = container.ownerDocument.createTreeWalker(container, 4);
+  const walker = container.ownerDocument.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
   let current = walker.nextNode();
   while (current) {

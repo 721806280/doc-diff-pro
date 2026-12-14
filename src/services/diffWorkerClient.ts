@@ -7,6 +7,7 @@ type PendingRequest = {
   resolve: (diffs: DiffTuple[]) => void;
   reject: (error: Error) => void;
   timeoutId: ReturnType<typeof setTimeout>;
+  cleanup?: () => void;
 };
 
 class DiffCanceledError extends Error {
@@ -40,23 +41,25 @@ const pendingRequests = new Map<number, PendingRequest>();
 export async function createTextDiffsAsync(
   original: DiffSide,
   revised: DiffSide,
-  granularity: DiffGranularity
+  granularity: DiffGranularity,
+  signal?: AbortSignal
 ): Promise<DiffTuple[]> {
   const sequence = cancelSequence;
+  throwIfCanceled(sequence, signal);
   if (!canUseWorker()) {
-    return createMainThreadDiffs(original, revised, granularity, sequence);
+    return createMainThreadDiffs(original, revised, granularity, sequence, signal);
   }
 
   try {
-    const diffs = await requestWorkerDiff(original, revised, granularity);
-    throwIfCanceled(sequence);
+    const diffs = await requestWorkerDiff(original, revised, granularity, signal);
+    throwIfCanceled(sequence, signal);
     return diffs;
   } catch (error) {
-    throwIfCanceled(sequence);
+    throwIfCanceled(sequence, signal);
     if (error instanceof DiffCanceledError || error instanceof DiffTimeoutError) throw error;
 
     console.warn('[Document diff worker fallback]', error);
-    return createMainThreadDiffs(original, revised, granularity, sequence);
+    return createMainThreadDiffs(original, revised, granularity, sequence, signal);
   }
 }
 
@@ -72,7 +75,13 @@ function canUseWorker(): boolean {
   return typeof Worker !== 'undefined';
 }
 
-function requestWorkerDiff(original: DiffSide, revised: DiffSide, granularity: DiffGranularity): Promise<DiffTuple[]> {
+function requestWorkerDiff(
+  original: DiffSide,
+  revised: DiffSide,
+  granularity: DiffGranularity,
+  signal?: AbortSignal
+): Promise<DiffTuple[]> {
+  if (signal?.aborted) return Promise.reject(new DiffCanceledError());
   const currentWorker = getWorker();
   const id = nextRequestId++;
 
@@ -86,13 +95,31 @@ function requestWorkerDiff(original: DiffSide, revised: DiffSide, granularity: D
       discardWorker(currentWorker, new DiffTimeoutError());
     }, DIFF_WORKER_TIMEOUT_MS);
 
+    const onAbort = () => {
+      const pending = pendingRequests.get(id);
+      if (!pending) return;
+      pendingRequests.delete(id);
+      clearTimeout(pending.timeoutId);
+      // Retire the worker when no sibling request is still waiting on it, so an
+      // aborted long-running diff stops consuming CPU in the background.
+      const hasSibling = Array.from(pendingRequests.values()).some((item) => item.worker === currentWorker);
+      if (!hasSibling) {
+        currentWorker.terminate();
+        if (worker === currentWorker) worker = null;
+      }
+      reject(new DiffCanceledError());
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    const cleanup = signal ? () => signal.removeEventListener('abort', onAbort) : undefined;
+
     pendingRequests.set(id, {
       worker: currentWorker,
       original: original.text,
       revised: revised.text,
       resolve,
       reject,
-      timeoutId
+      timeoutId,
+      cleanup
     });
     // Rebuilt field by field rather than forwarded. The caller's text track also
     // carries the live DOM nodes the markup pass needs, and a Text node cannot be
@@ -110,6 +137,7 @@ function requestWorkerDiff(original: DiffSide, revised: DiffSide, granularity: D
       // this request; its orphaned timeout must not kill later requests.
       pendingRequests.delete(id);
       clearTimeout(timeoutId);
+      cleanup?.();
       reject(new Error('Diff worker request could not be sent', { cause: error }));
     }
   });
@@ -137,6 +165,7 @@ function getWorker(): Worker {
 
     pendingRequests.delete(id);
     clearTimeout(pending.timeoutId);
+    pending.cleanup?.();
     if (diffs === undefined) {
       pending.reject(new Error(error || 'Diff worker failed'));
     } else {
@@ -209,6 +238,7 @@ function rejectPendingRequests(error: Error, targetWorker?: Worker): void {
 
     pendingRequests.delete(id);
     clearTimeout(pending.timeoutId);
+    pending.cleanup?.();
     pending.reject(error);
   });
 }
@@ -217,9 +247,10 @@ async function createMainThreadDiffs(
   original: DiffSide,
   revised: DiffSide,
   granularity: DiffGranularity,
-  sequence: number
+  sequence: number,
+  signal?: AbortSignal
 ): Promise<DiffTuple[]> {
-  throwIfCanceled(sequence);
+  throwIfCanceled(sequence, signal);
   if (original.text.length + revised.text.length > MAX_MAIN_THREAD_DIFF_CHARS) {
     throw new Error('Document is too large to compare safely without a Web Worker.');
   }
@@ -228,10 +259,10 @@ async function createMainThreadDiffs(
   // itself died, and keeping it static would pull diff-match-patch back onto
   // the main thread's own chunk.
   const { createTextDiffs } = await import('@/utils/textDiffCompute');
-  throwIfCanceled(sequence);
+  throwIfCanceled(sequence, signal);
   return createTextDiffs(original, revised, granularity);
 }
 
-function throwIfCanceled(sequence: number): void {
-  if (sequence !== cancelSequence) throw new DiffCanceledError();
+function throwIfCanceled(sequence: number, signal?: AbortSignal): void {
+  if (sequence !== cancelSequence || signal?.aborted) throw new DiffCanceledError();
 }

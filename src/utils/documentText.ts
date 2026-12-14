@@ -64,12 +64,14 @@ const BLOCK_TAGS = new Set([
   'H3',
   'H4',
   'H5',
+  'H6',
   'LI',
   'TR',
   'TD',
   'TH',
   'TABLE',
   'SECTION',
+  'BLOCKQUOTE',
   'PRE',
   'ARTICLE'
 ]);
@@ -90,10 +92,12 @@ const BOUNDARY_TAGS = new Set([
   'H3',
   'H4',
   'H5',
+  'H6',
   'LI',
   'TR',
   'TABLE',
   'SECTION',
+  'BLOCKQUOTE',
   'PRE',
   'ARTICLE'
 ]);
@@ -388,6 +392,21 @@ export function collapseWhitespace({
   };
 }
 
+export function prepareTextTrack(
+  root: HTMLElement,
+  options: { ignoreSpaces: boolean; ignoreFullHalfWidth: boolean }
+): TextMapping {
+  const textMapping = buildTextMapping(root);
+  const track = options.ignoreSpaces ? collapseWhitespace(textMapping) : textMapping;
+
+  return {
+    ...track,
+    // Every substitution normalization makes is one character for one, so the
+    // block boundaries recorded above still point where they did.
+    text: normalizeText(track.text, options.ignoreFullHalfWidth, false)
+  };
+}
+
 export function normalizeText(text: string, ignoreFullHalf: boolean, ignoreCase: boolean): string {
   const normalizedCase = ignoreCase ? text.toLowerCase() : text;
   if (!ignoreFullHalf) return normalizedCase;
@@ -411,12 +430,9 @@ export function normalizeText(text: string, ignoreFullHalf: boolean, ignoreCase:
 
 /** The half-width form of the character at `index`, or null if it already is one. */
 function narrowVariantOf(text: string, index: number): string | null {
-  const code = text.charCodeAt(index);
-  if (code === 12288) return ' ';
-  if (code >= 65281 && code <= 65374) return String.fromCharCode(code - 65248);
-
   const ch = text[index];
-  const narrowed = normalizePunctuationVariant(ch);
+  if (ch === undefined) return null;
+  const narrowed = normalizeCharForWhitespaceBoundary(ch);
   return narrowed === ch ? null : narrowed;
 }
 

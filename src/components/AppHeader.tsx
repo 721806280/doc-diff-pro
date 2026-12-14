@@ -11,6 +11,7 @@ import {
 } from '@/components/HeaderIcons';
 import SettingsPopover from '@/components/SettingsPopover';
 import { DEFAULT_USER_SETTINGS, type UserSettings } from '@/config/userSettings';
+import { useTimeoutRef } from '@/hooks/useTimeoutRef';
 import { useI18n } from '@/i18n';
 import { createFocusTrap } from '@/utils/focusTrap';
 import type { AppearanceMode, ColorScheme } from '@/utils/themeColor';
@@ -54,7 +55,8 @@ export default function AppHeader({
   const popoverRef = useRef<HTMLDivElement>(null);
   const focusTrap = useMemo(createFocusTrap, []);
   const restoreFocus = useRef(true);
-  const brandResetTimer = useRef<number | null>(null);
+  const brandResetTimer = useTimeoutRef();
+  const brandResetPending = useRef(false);
 
   const usingDefaults = Object.entries(DEFAULT_USER_SETTINGS).every(
     ([key, value]) => settings[key as keyof UserSettings] === value
@@ -104,7 +106,7 @@ export default function AppHeader({
 
   useEffect(
     () => () => {
-      if (brandResetTimer.current !== null) window.clearTimeout(brandResetTimer.current);
+      brandResetPending.current = false;
       focusTrap.deactivate({ restoreFocus: false });
     },
     [focusTrap]
@@ -116,16 +118,17 @@ export default function AppHeader({
   }
 
   function resetFromBrand(): void {
-    if (!canResetDocuments || brandResetTimer.current !== null) return;
+    if (!canResetDocuments || brandResetPending.current) return;
     closeSettings(false);
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       onResetDocuments();
       return;
     }
+    brandResetPending.current = true;
     setBrandResetting(true);
-    brandResetTimer.current = window.setTimeout(() => {
+    brandResetTimer.set(() => {
+      brandResetPending.current = false;
       setBrandResetting(false);
-      brandResetTimer.current = null;
       onResetDocuments();
     }, 240);
   }

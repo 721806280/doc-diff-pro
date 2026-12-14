@@ -117,6 +117,39 @@ describe('comparison PDF', () => {
     expect(document.querySelector('.comparison-pdf')).toBeNull();
   });
 
+  it('strips transient focus and table-hint state while keeping ignored markers and ignoring zero-sized images', async () => {
+    const original = document.createElement('div');
+    original.className = 'docx-render-content';
+    original.innerHTML =
+      '<p><del class="focus-diff table-structure-diff ignored-diff" data-table-hint="true">旧条款</del></p>';
+    const emptyImage = Object.assign(document.createElement('img'), {
+      src: 'blob:empty',
+      decode: vi.fn().mockResolvedValue(undefined)
+    });
+    emptyImage.style.cssText = 'border:0 solid;padding:0';
+    Object.defineProperties(emptyImage, {
+      naturalWidth: { value: 0 },
+      naturalHeight: { value: 0 }
+    });
+    original.append(emptyImage);
+
+    await createComparisonPdf(
+      {
+        panes: [{ ...blank.panes[0], content: original }, blank.panes[1]],
+        summary: '1 difference',
+        filter: null
+      },
+      new AbortController().signal
+    );
+
+    expect(pages[0]).toContain('class="ignored-diff"');
+    expect(pages[0]).not.toContain('focus-diff');
+    expect(pages[0]).not.toContain('table-structure-diff');
+    expect(pages[0]).not.toContain('data-table-hint');
+    // Only the two rasterized pages are drawn; the 0x0 image is skipped cleanly.
+    expect(context.drawImage).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps an empty comparison exportable and removes the temporary layout on cancellation', async () => {
     const controller = new AbortController();
     const file = await createComparisonPdf(blank, controller.signal);

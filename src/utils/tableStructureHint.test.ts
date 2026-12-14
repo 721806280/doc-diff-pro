@@ -26,21 +26,8 @@ describe('resolveTableStructureHint', () => {
 
     expect(insight?.hint).toMatchObject({
       kind: 'single-row-inserted',
-      confidence: 'high',
       candidateSide: 'revised',
-      candidateRow: 2,
-      candidatePreview: '行B | 值2'
-    });
-    expect(insight?.hint.rowPreviews?.revised[0]).toMatchObject({
-      row: 2,
-      preview: '行B | 值2',
-      cellCount: 2,
-      role: 'candidate'
-    });
-    expect(insight?.hint.rowPreviews?.original[0]).toMatchObject({
-      row: 2,
-      missing: true,
-      role: 'missing'
+      candidateRow: 2
     });
     expect(insight?.candidateRows[0]!.textContent).toContain('行B');
   });
@@ -99,10 +86,8 @@ describe('resolveTableStructureHint', () => {
 
     expect(insight?.hint).toMatchObject({
       kind: 'single-row-deleted',
-      confidence: 'high',
       candidateSide: 'original',
-      candidateRow: 2,
-      candidatePreview: '行B | 值2'
+      candidateRow: 2
     });
     expect(insight?.candidateRows[0]!.textContent).toContain('行B');
   });
@@ -140,24 +125,9 @@ describe('resolveTableStructureHint', () => {
 
     expect(insight?.hint).toMatchObject({
       kind: 'row-content-shift',
-      confidence: 'high',
       candidateSide: 'revised',
       candidateRow: 1,
-      candidateRowEnd: 2,
-      candidatePreview: '值1 | 值2 | 值3 / 行标签'
-    });
-    expect(insight?.hint.rowPreviews?.original[0]).toMatchObject({
-      row: 1,
-      preview: '行标签 | 值1 | 值2 | 值3',
-      cellCount: 4,
-      role: 'focus'
-    });
-    expect(insight?.hint.rowPreviews?.revised[0]).toMatchObject({
-      row: 1,
-      rowEnd: 2,
-      preview: '值1 | 值2 | 值3 / 行标签',
-      cellCount: 5,
-      role: 'candidate'
+      candidateRowEnd: 2
     });
     expect(insight?.candidateRows).toHaveLength(2);
   });
@@ -179,7 +149,6 @@ describe('resolveTableStructureHint', () => {
 
     expect(insight?.hint).toMatchObject({
       kind: 'row-content-shift',
-      confidence: 'medium',
       candidateSide: 'revised',
       candidateRow: 1,
       candidateRowEnd: 2
@@ -202,9 +171,7 @@ describe('resolveTableStructureHint', () => {
     expect(insight?.hint).toMatchObject({
       kind: 'cell-count-mismatch',
       candidateSide: 'revised',
-      candidateRow: 2,
-      originalCells: 3,
-      revisedCells: 1
+      candidateRow: 2
     });
   });
 
@@ -225,11 +192,8 @@ describe('resolveTableStructureHint', () => {
 
     expect(insight?.hint).toMatchObject({
       kind: 'cell-count-mismatch',
-      confidence: 'high',
       candidateSide: 'revised',
-      candidateRow: 2,
-      originalCells: 3,
-      revisedCells: 1
+      candidateRow: 2
     });
     expect(insight?.candidateRows).toHaveLength(2);
   });
@@ -366,5 +330,35 @@ describe('resolveTableStructureHint', () => {
     );
 
     expect(insight?.hint).toMatchObject({ kind: 'single-row-inserted', candidateRow: 2 });
+  });
+
+  it('handles long multi-paragraph cells through the bounded bigram similarity path', () => {
+    const clause =
+      '甲方应当在收到乙方正式书面交付通知后的三十个工作日内完成全部项目成果的验收与确认工作并出具书面验收报告，逾期未出具书面异议的视为项目成果已通过全部交付验收标准';
+    const revisedClause = `${clause.slice(0, -4)}补充说明报告`;
+    const original = bodyFromHtml(
+      `<table><tr><td><del data-diff-id="diff-1">${clause}</del></td><td>值1</td><td>值2</td></tr>` +
+        '<tr><td>汇总行</td><td>值1</td><td>值2</td></tr></table>'
+    );
+    const revised = bodyFromHtml(
+      '<table><tr><td></td><td>值1</td><td>值2</td></tr>' +
+        `<tr><td><ins data-diff-id="diff-1">${revisedClause}</ins></td></tr>` +
+        '<tr><td>汇总行</td><td>值1</td><td>值2</td></tr></table>'
+    );
+
+    const insight = resolveTableStructureHint(
+      original,
+      revised,
+      Array.from(original.querySelectorAll<HTMLElement>('del')),
+      Array.from(revised.querySelectorAll<HTMLElement>('ins')),
+      DEFAULT_OPTIONS
+    );
+
+    expect(insight?.hint).toMatchObject({
+      kind: 'row-content-shift',
+      candidateSide: 'revised',
+      candidateRow: 1,
+      candidateRowEnd: 2
+    });
   });
 });

@@ -84,8 +84,10 @@ export function enrichSemanticDiffs(
           if (rightBreak) rightLabel = labels.lineBreak;
         }
         if (left.href !== right.href) {
-          leftLabel = `${labels.hyperlink}: ${left.href || labels.noHyperlink}`;
-          rightLabel = `${labels.hyperlink}: ${right.href || labels.noHyperlink}`;
+          const leftLink = `${labels.hyperlink}: ${left.href || labels.noHyperlink}`;
+          const rightLink = `${labels.hyperlink}: ${right.href || labels.noHyperlink}`;
+          leftLabel = [leftLabel, leftLink].filter(Boolean).join('; ');
+          rightLabel = [rightLabel, rightLink].filter(Boolean).join('; ');
         }
         if (left.script !== right.script) {
           const scriptLabel = (script: string) =>

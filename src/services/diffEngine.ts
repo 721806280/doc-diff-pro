@@ -1,7 +1,7 @@
 import type { DiffGranularity, DiffSummary, LayoutNoiseItem, LayoutNoiseSide, LayoutNoiseSource } from '@/types/diff';
 import { applyDiffMarkup } from '@/utils/diffMarkup';
 import { createTextDiffsAsync } from './diffWorkerClient';
-import { buildTextMapping, collapseWhitespace, normalizeText, type TextMapping } from '@/utils/documentText';
+import { prepareTextTrack } from '@/utils/documentText';
 import {
   createEmptyLayoutNoise,
   removeLayoutNoise,
@@ -9,7 +9,7 @@ import {
   type LayoutNoiseEntry,
   type LayoutNoiseHints
 } from '@/utils/layoutNoise';
-import { DIFF_DELETE, DIFF_INSERT, summarizeDiffs } from '@/utils/textDiffCore';
+import { assignDiffGroupIds, DIFF_DELETE, DIFF_INSERT, summarizeDiffs } from '@/utils/textDiffCore';
 import { throwIfAborted, yieldToBrowser } from '@/utils/comparisonScheduling';
 import { refineDiffGroups } from '@/utils/diffGroupStructure';
 import { DEFAULT_SEMANTIC_LABELS, enrichSemanticDiffs, type SemanticDifferenceLabels } from '@/utils/semanticDiff';
@@ -91,16 +91,17 @@ export async function compareDocuments(
   });
 
   await yieldToBrowser(signal);
-  const originalTrack = prepareDocumentText(originalDom, options);
+  const originalTrack = prepareTextTrack(originalDom, options);
   await yieldToBrowser(signal);
-  const revisedTrack = prepareDocumentText(revisedDom, options);
+  const revisedTrack = prepareTextTrack(revisedDom, options);
 
   options.onProgress?.('text');
   await yieldToBrowser(signal);
   const diffs = await createTextDiffsAsync(
     { text: originalTrack.text, boundaries: originalTrack.boundaries },
     { text: revisedTrack.text, boundaries: revisedTrack.boundaries },
-    options.granularity
+    options.granularity,
+    signal
   );
   throwIfAborted(signal);
   const summary = summarizeDiffs(diffs, options.granularity, originalTrack.text.length, revisedTrack.text.length);
@@ -112,7 +113,7 @@ export async function compareDocuments(
     semanticLabels,
     !options.ignoreSpaces
   );
-  summarizeDiffs(markupDiffs, options.granularity, originalTrack.text.length, revisedTrack.text.length);
+  assignDiffGroupIds(markupDiffs, options.granularity);
   const nativeNoiseItems = [
     ...withSide(options.layoutNoise.original.nativeItems, 'original', 'native'),
     ...withSide(options.layoutNoise.revised.nativeItems, 'revised', 'native')
@@ -212,16 +213,4 @@ function groupItems(items: SidedNoiseItem[]): LayoutNoiseItem[] {
   });
 
   return Array.from(groupedItems.values());
-}
-
-function prepareDocumentText(root: HTMLElement, options: CompareOptions): TextMapping {
-  const textMapping = buildTextMapping(root);
-  const track = options.ignoreSpaces ? collapseWhitespace(textMapping) : textMapping;
-
-  return {
-    ...track,
-    // Every substitution normalization makes is one character for one, so the
-    // block boundaries recorded above still point where they did.
-    text: normalizeText(track.text, options.ignoreFullHalfWidth, false)
-  };
 }

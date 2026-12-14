@@ -3,19 +3,12 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '@/i18n';
 import { useDialog } from '@/hooks/useDialog';
 import type { IgnoredDiffItem, LayoutNoiseItem, SimilarDiffItem } from '@/types/diff';
+import { createModuleClass } from '@/utils/moduleClass';
 import modalStyles from './ReviewModals.module.css';
 import similarStyles from './SimilarDiffModal.module.css';
 
-function modalClass(...names: Array<string | false | null | undefined>): string {
-  return names
-    .filter((name): name is string => Boolean(name))
-    .map((name) => (modalStyles[name] ? `${name} ${modalStyles[name]}` : name))
-    .join(' ');
-}
-
-function similarClass(...names: string[]): string {
-  return names.map((name) => (similarStyles[name] ? `${name} ${similarStyles[name]}` : name)).join(' ');
-}
+const modalClass = createModuleClass(modalStyles);
+const similarClass = createModuleClass(similarStyles);
 
 function CloseIcon() {
   return (

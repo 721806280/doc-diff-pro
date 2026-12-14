@@ -116,10 +116,13 @@ export function useDocumentSession({
     });
   }, [i18n, maxSizeMb]);
 
+  const hasActiveSession =
+    documents.A.status === 'parsing' ||
+    documents.A.status === 'ready' ||
+    documents.B.status === 'parsing' ||
+    documents.B.status === 'ready';
+
   useEffect(() => {
-    const hasActiveSession = Object.values(documents).some(
-      (document) => document.status === 'parsing' || document.status === 'ready'
-    );
     if (!hasActiveSession) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -130,7 +133,7 @@ export function useDocumentSession({
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [documents]);
+  }, [hasActiveSession]);
 
   useEffect(
     () => () => {
@@ -148,7 +151,7 @@ export function useDocumentSession({
   );
 
   const importDocument = useCallback(
-    async (side: PaneSide, file: File): Promise<ImportOutcome> => {
+    async (side: PaneSide, file: File, options: { skipBeforeChange?: boolean } = {}): Promise<ImportOutcome> => {
       const fileSequence = ++fileSequences.current[side];
       activeParses.current[side]?.abort();
       activeParses.current[side] = null;
@@ -159,7 +162,7 @@ export function useDocumentSession({
         sampleSequence.current++;
         setLoadingSample(false);
       }
-      onBeforeDocumentChange();
+      if (!options.skipBeforeChange) onBeforeDocumentChange();
       // Whatever this pane was showing is on its way out either way.
       adoptImageUrls(side, []);
       const validationError = validateDocumentFile(file, maxSizeMb);
@@ -256,6 +259,7 @@ export function useDocumentSession({
   // The installed API and its subscriptions belong to the mounted session.
   // Locale and callback updates must reach it without replacing the host.
   const latestImportDocument = useLatestRef(importDocument);
+  const latestOnBeforeDocumentChange = useLatestRef(onBeforeDocumentChange);
   const latestOnMeta = useLatestRef(onMeta);
   const externalApiHost = useMemo(
     () =>
@@ -266,10 +270,13 @@ export function useDocumentSession({
             throw new TypeError('Baseline must be a browser File object.');
           if (input.revised && !isFileLike(input.revised))
             throw new TypeError('Revised must be a browser File object.');
+          // Emit any previous session's `cleared` event once with its own meta
+          // before binding the incoming request's meta and loading both sides.
+          latestOnBeforeDocumentChange.current();
           latestOnMeta.current(input.meta);
           const load = async (side: PaneSide, file: File) => ({
             side,
-            outcome: await latestImportDocument.current(side, file)
+            outcome: await latestImportDocument.current(side, file, { skipBeforeChange: true })
           });
           const loads: Promise<{ side: PaneSide; outcome: ImportOutcome }>[] = [];
           if (input.baseline) loads.push(load('A', input.baseline));
@@ -292,29 +299,39 @@ export function useDocumentSession({
         },
         () => getStateRef.current()
       ),
-    [getStateRef, latestImportDocument, latestOnMeta]
+    [getStateRef, latestImportDocument, latestOnBeforeDocumentChange, latestOnMeta]
   );
 
   const externalEmit = externalApiHost.emit;
 
-  const handleFile = useCallback(
-    async (side: PaneSide, file: File): Promise<void> => {
-      latestOnMeta.current(undefined);
-      const outcome = await importDocument(side, file);
+  const importLocalFile = useCallback(
+    async (side: PaneSide, file: File, skipBeforeChange: boolean): Promise<void> => {
+      const outcome = await importDocument(side, file, { skipBeforeChange });
       if (outcome.sequence !== fileSequences.current[side]) return;
       if (outcome.status === 'error' && allowsExternalApi) {
         flushSync(() => setDocuments((current) => current));
         externalEmit('error', { message: outcome.error.message, side, phase: 'import' });
       }
     },
-    [allowsExternalApi, externalEmit, importDocument, latestOnMeta]
+    [allowsExternalApi, externalEmit, importDocument]
+  );
+
+  const handleFile = useCallback(
+    async (side: PaneSide, file: File): Promise<void> => {
+      onBeforeDocumentChange();
+      latestOnMeta.current(undefined);
+      await importLocalFile(side, file, true);
+    },
+    [importLocalFile, latestOnMeta, onBeforeDocumentChange]
   );
 
   const handleFilePair = useCallback(
     async (baseline: File, revised: File): Promise<void> => {
-      await Promise.all([handleFile('A', baseline), handleFile('B', revised)]);
+      onBeforeDocumentChange();
+      latestOnMeta.current(undefined);
+      await Promise.all([importLocalFile('A', baseline, true), importLocalFile('B', revised, true)]);
     },
-    [handleFile]
+    [importLocalFile, latestOnMeta, onBeforeDocumentChange]
   );
 
   useEffect(() => {
@@ -352,13 +369,14 @@ export function useDocumentSession({
 
   const resetDocuments = useCallback(() => {
     onBeforeDocumentChange();
+    latestOnMeta.current(undefined);
     cancelLoading();
     documentErrors.current = {};
     adoptImageUrls('A', []);
     adoptImageUrls('B', []);
     setDocuments({ A: createEmptyDocument(), B: createEmptyDocument() });
     onNotice(i18n.app.notices.newComparisonStarted);
-  }, [adoptImageUrls, cancelLoading, i18n, onBeforeDocumentChange, onNotice]);
+  }, [adoptImageUrls, cancelLoading, i18n, latestOnMeta, onBeforeDocumentChange, onNotice]);
 
   const swapDocuments = useCallback(() => {
     if (!ready) return;

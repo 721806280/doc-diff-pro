@@ -231,6 +231,7 @@ export default function App() {
     enabled: showTableHints,
     ignoreSpaces,
     ignoreFullHalfWidth: ignoreWidth,
+    indexVersion,
     diffIndex,
     paneA,
     paneB
@@ -243,8 +244,10 @@ export default function App() {
     setDiffKindFilter(null);
     setCurrentDiff(0);
     setMobilePane('A');
-    externalEmit('cleared', { meta: externalMetaRef.current });
-  }, [clearComparison, clearResultIndex, externalEmit, resetPaneSync]);
+    if (hasDocuments || hasComparisonResult) {
+      externalEmit('cleared', { meta: externalMetaRef.current });
+    }
+  }, [clearComparison, clearResultIndex, externalEmit, hasComparisonResult, hasDocuments, resetPaneSync]);
 
   useBindLatest(comparisonClearRef, comparisonClear);
 

@@ -1,10 +1,12 @@
+import { DIFF_ELEMENT_SELECTOR } from './textDiffCore';
+
+export { DIFF_ELEMENT_SELECTOR };
+
 export type DiffPaneKey = 'A' | 'B';
 
 export type DiffElementGroup = Record<DiffPaneKey, HTMLElement[]>;
 
 export type DiffElementIndex = Map<string, DiffElementGroup>;
-
-export const DIFF_ELEMENT_SELECTOR = 'ins[data-diff-id], del[data-diff-id]';
 
 export function buildDiffElementIndex(paneA: HTMLElement | null, paneB: HTMLElement | null): DiffElementIndex {
   const index: DiffElementIndex = new Map();

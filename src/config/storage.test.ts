@@ -23,6 +23,21 @@ describe('storage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('reports no storage when accessing the localStorage getter itself throws', () => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('Access is denied for this document.', 'SecurityError');
+      }
+    });
+    try {
+      expect(getLocalStorage()).toBeNull();
+    } finally {
+      if (originalDescriptor) Object.defineProperty(globalThis, 'localStorage', originalDescriptor);
+    }
+  });
+
   it('hands back the browser store when there is one', () => {
     expect(getLocalStorage()).toBe(localStorage);
   });

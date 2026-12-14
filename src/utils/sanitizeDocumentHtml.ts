@@ -146,7 +146,12 @@ function isAllowedStyleDeclaration(property: string, value: string): boolean {
 }
 
 function getPurifier(): Promise<DOMPurifyInstance> {
-  purifierPromise ??= import('dompurify').then(({ default: createDOMPurify }) => createDOMPurify(window));
+  purifierPromise ??= import('dompurify')
+    .then(({ default: createDOMPurify }) => createDOMPurify(window))
+    .catch((error) => {
+      purifierPromise = null;
+      throw error;
+    });
 
   return purifierPromise;
 }

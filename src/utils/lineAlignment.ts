@@ -24,6 +24,7 @@
 
 import { createBigramProfile, diceSimilarityFromProfiles, type BigramProfile } from './bigramSimilarity';
 import { longestCommonSubsequenceLength } from './longestCommonSubsequence';
+import { longestIncreasingSubsequence } from './longestIncreasingSubsequence';
 import { alignSequences } from './tableAlignment';
 
 /** Lowest bigram similarity at which two paragraphs may be called the same one. */
@@ -166,7 +167,7 @@ function alignInterior(
 
   // Anchors can cross each other; only an increasing run of them can all hold at
   // once, and the longest such run leaves the least to weigh by similarity.
-  const skeleton = longestIncreasingAnchors(anchors);
+  const skeleton = longestIncreasingSubsequence(anchors, (anchor) => anchor.revised);
   let originalCursor = originalStart;
   let revisedCursor = revisedStart;
 
@@ -234,40 +235,6 @@ function findUniqueAnchors(
   }
 
   return anchors.sort((left, right) => left.original - right.original);
-}
-
-/**
- * The longest run of anchors that increases on both sides, recovered by patience
- * sorting: each anchor extends the shortest run whose end it can follow, and the
- * chain is walked back from the last one.
- */
-function longestIncreasingAnchors(anchors: readonly Anchor[]): Anchor[] {
-  const tails: number[] = [];
-  const previous = new Array<number>(anchors.length).fill(-1);
-
-  for (let index = 0; index < anchors.length; index++) {
-    const revised = anchors[index]?.revised ?? 0;
-    let low = 0;
-    let high = tails.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if ((anchors[tails[middle] ?? 0]?.revised ?? 0) < revised) low = middle + 1;
-      else high = middle;
-    }
-
-    previous[index] = low > 0 ? (tails[low - 1] ?? -1) : -1;
-    tails[low] = index;
-  }
-
-  const chain: Anchor[] = [];
-  let cursor = tails.length > 0 ? (tails[tails.length - 1] ?? -1) : -1;
-  while (cursor >= 0) {
-    const anchor = anchors[cursor];
-    if (anchor) chain.push(anchor);
-    cursor = previous[cursor] ?? -1;
-  }
-
-  return chain.reverse();
 }
 
 /**

@@ -324,26 +324,9 @@
   box-shadow: 0 0 0 3px var(--warning-glow);
 }
 
-@media (max-width: 1200px) {
-  .app-container {
-    gap: 3px;
-    padding: 3px;
-  }
-
-  .workspace-container {
-    gap: 3px;
-  }
-}
-
 @media (max-width: 820px) {
-  .app-container {
-    gap: 3px;
-    padding: 3px;
-  }
-
   .workspace-container {
     flex-direction: column;
-    gap: 3px;
   }
 
   .local-processing-strip {

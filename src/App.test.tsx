@@ -449,7 +449,7 @@ describe('React app workflow', () => {
     mocks.parseDocx.mockResolvedValueOnce(parsed('<p>baseline</p>')).mockResolvedValueOnce(parsed('<p>revised</p>'));
     mocks.compareDocuments.mockResolvedValueOnce(tableComparison());
     mocks.resolveTableStructureHint.mockImplementation((_original, _revised, originalElements, revisedElements) => ({
-      hint: { tableNumber: 1, originalRows: 1, revisedRows: 1, kind: 'cell-count-mismatch', confidence: 'high' },
+      hint: { tableNumber: 1, kind: 'cell-count-mismatch' },
       contextRows: [...originalElements, ...revisedElements]
         .map((element: HTMLElement) => element.closest('tr'))
         .filter(Boolean),
@@ -461,14 +461,25 @@ describe('React app workflow', () => {
     await waitForResultIndex();
 
     await act(async () => host.querySelector<HTMLButtonElement>('.settings-trigger')?.click());
+    const scrollTo = vi.mocked(HTMLElement.prototype.scrollTo);
+    scrollTo.mockClear();
+
+    const syncScrollToggle = Array.from(host.querySelectorAll<HTMLButtonElement>('.settings-toggle')).find((button) =>
+      button.textContent?.includes('Sync scroll')
+    )!;
+    await act(async () => syncScrollToggle.click());
+    expect(scrollTo).not.toHaveBeenCalled();
+
     const tableHints = Array.from(host.querySelectorAll<HTMLButtonElement>('.settings-toggle')).find((button) =>
       button.textContent?.includes('Table hints')
     )!;
     await act(async () => tableHints.click());
     expect(host.querySelectorAll('.table-structure-diff[data-table-hint="true"]')).toHaveLength(2);
+    expect(scrollTo).not.toHaveBeenCalled();
 
     await act(async () => tableHints.click());
     expect(host.querySelector('.table-structure-diff, [data-table-hint]')).toBeNull();
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it('prevents unloading only after a document session starts', async () => {

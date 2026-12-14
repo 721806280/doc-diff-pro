@@ -5,6 +5,11 @@ import { awaitWithAbort } from '@/utils/awaitWithAbort';
 import documentStyles from '@/styles/document-pane.css?inline';
 import pdfStyles from '@/styles/comparison-pdf.css?inline';
 
+/**
+ * Snapshot input for PDF rendering. `createComparisonPdf` takes ownership of
+ * each pane's `content` subtree (reparenting it into an offscreen stage and
+ * replacing images with placeholders), so callers must pass cloned nodes.
+ */
 type PdfPane = { title: string; name: string; content: HTMLElement | null };
 
 export type ComparisonPdfInput = {
@@ -43,6 +48,7 @@ function buildSheet({ panes, summary, filter }: ComparisonPdfInput) {
 
     const column = element('div', 'comparison-pdf__column');
     const flow = content ?? element('div', 'docx-render-content');
+    stripInteractiveReviewState(flow);
     flow.classList.add('comparison-pdf__flow');
     column.append(flow);
     body.append(column);
@@ -54,6 +60,13 @@ function buildSheet({ panes, summary, filter }: ComparisonPdfInput) {
   footer.append(element('span', '', summary), pageNumber);
   sheet.append(stylesheet, header, body, footer);
   return { sheet, columns, pageNumber };
+}
+
+function stripInteractiveReviewState(flow: HTMLElement): void {
+  for (const node of flow.querySelectorAll<HTMLElement>('.focus-diff, .table-structure-diff, [data-table-hint]')) {
+    node.classList.remove('focus-diff', 'table-structure-diff');
+    delete node.dataset.tableHint;
+  }
 }
 
 type VerticalSpan = { top: number; bottom: number };
@@ -125,7 +138,10 @@ function collectImages(flow: HTMLElement, bounds: DOMRect): PageImage[] {
     const bottom = parseFloat(style.borderBottomWidth) + parseFloat(style.paddingBottom);
     const width = box.width - left - right;
     const height = box.height - top - bottom;
-    const fit = Math.min(width / source.naturalWidth, height / source.naturalHeight);
+    const fit =
+      source.naturalWidth > 0 && source.naturalHeight > 0
+        ? Math.min(width / source.naturalWidth, height / source.naturalHeight)
+        : 0;
     const image = {
       source,
       x: box.left - bounds.left + left + (width - source.naturalWidth * fit) / 2,
@@ -214,6 +230,23 @@ export async function createComparisonPdf(input: ComparisonPdfInput, signal: Abo
     const pageCount = Math.max(1, ...layout.map(({ pages }) => pages.length));
 
     const serializer = new XMLSerializer();
+    // Document content never changes between pages; only viewport heights,
+    // translateY offsets and the page counter do. Serialize and URL-encode each
+    // column's children once so multi-page exports do not re-walk the whole DOM.
+    const svgPrefix = encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><style><![CDATA[${documentStyles}]]></style><foreignObject width="100%" height="100%">`
+    );
+    const svgSuffix = encodeURIComponent('</foreignObject></svg>');
+    const encodedFlows = layout.map(({ flow }, columnIndex) => {
+      const children = Array.from(flow.childNodes, (child) => serializer.serializeToString(child)).join('');
+      const marker = `pdf-flow-${columnIndex}`;
+      flow.replaceChildren(document.createComment(marker));
+      return {
+        encodedMarker: encodeURIComponent(`<!--${marker}-->`),
+        encodedChildren: encodeURIComponent(children)
+      };
+    });
+
     for (let index = 0; index < pageCount; index++) {
       signal.throwIfAborted();
       for (const { viewport, flow, pages } of layout) {
@@ -223,11 +256,14 @@ export async function createComparisonPdf(input: ComparisonPdfInput, signal: Abo
       }
       pageNumber.textContent = `${index + 1} / ${pageCount}`;
 
-      const html = serializer.serializeToString(sheet);
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><style><![CDATA[${documentStyles}]]></style><foreignObject width="100%" height="100%">${html}</foreignObject></svg>`;
+      let encodedSheet = encodeURIComponent(serializer.serializeToString(sheet));
+      for (const { encodedMarker, encodedChildren } of encodedFlows) {
+        // Use a replacer function so `$` sequences in encoded markup stay literal.
+        encodedSheet = encodedSheet.replace(encodedMarker, () => encodedChildren);
+      }
       const rendered = new Image();
       try {
-        rendered.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        rendered.src = `data:image/svg+xml;charset=utf-8,${svgPrefix}${encodedSheet}${svgSuffix}`;
         await awaitWithAbort(rendered.decode(), signal);
         signal.throwIfAborted();
 

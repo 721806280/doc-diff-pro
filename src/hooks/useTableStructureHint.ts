@@ -1,7 +1,9 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { DiffTableContextHint } from '@/types/diff';
 import type { DiffElementGroup, DiffElementIndex } from '@/utils/diffElementIndex';
+import { alignDocumentTables, type TableAlignmentEntry } from '@/utils/tableAlignment';
 import { resolveTableStructureHint } from '@/utils/tableStructureHint';
+import { useLatestRef } from './useLatestRef';
 import { useTimeoutRef } from './useTimeoutRef';
 
 const HINT_VISIBLE_MS = 3000;
@@ -10,9 +12,17 @@ type TableStructureHintOptions = {
   enabled: boolean;
   ignoreSpaces: boolean;
   ignoreFullHalfWidth: boolean;
+  indexVersion?: number;
   diffIndex: RefObject<DiffElementIndex>;
   paneA: RefObject<HTMLDivElement | null>;
   paneB: RefObject<HTMLDivElement | null>;
+};
+
+type CachedTableAlignment = {
+  version: number;
+  originalRoot: HTMLElement;
+  revisedRoot: HTMLElement;
+  entries: TableAlignmentEntry[];
 };
 
 /**
@@ -27,6 +37,7 @@ export function useTableStructureHint({
   enabled,
   ignoreSpaces,
   ignoreFullHalfWidth,
+  indexVersion = 0,
   diffIndex,
   paneA,
   paneB
@@ -35,6 +46,8 @@ export function useTableStructureHint({
   const [open, setOpen] = useState(false);
   const dismissTimer = useTimeoutRef();
   const resolvedForIndex = useRef<number | null>(null);
+  const alignmentCache = useRef<CachedTableAlignment | null>(null);
+  const latestIndexVersion = useLatestRef(indexVersion);
 
   const clearMarkers = useCallback(() => {
     diffIndex.current.forEach((group) =>
@@ -49,6 +62,7 @@ export function useTableStructureHint({
     clearMarkers();
     dismissTimer.clear();
     resolvedForIndex.current = null;
+    alignmentCache.current = null;
     setHint(null);
     setOpen(false);
   }, [clearMarkers, dismissTimer]);
@@ -70,11 +84,39 @@ export function useTableStructureHint({
         setOpen(false);
       }
       setHint(null);
-      if (!enabled) return;
+      if (!enabled) {
+        dismissTimer.clear();
+        setOpen(false);
+        return;
+      }
 
-      const resolution = resolveTableStructureHint(paneA.current, paneB.current, group.A, group.B, {
+      const originalRoot = paneA.current;
+      const revisedRoot = paneB.current;
+      let alignment: TableAlignmentEntry[] | undefined;
+      if (
+        originalRoot &&
+        revisedRoot &&
+        (group.A.some((element) => element.closest('table')) || group.B.some((element) => element.closest('table')))
+      ) {
+        const version = latestIndexVersion.current;
+        const cached = alignmentCache.current;
+        if (
+          cached &&
+          cached.version === version &&
+          cached.originalRoot === originalRoot &&
+          cached.revisedRoot === revisedRoot
+        ) {
+          alignment = cached.entries;
+        } else {
+          alignment = alignDocumentTables(originalRoot, revisedRoot);
+          alignmentCache.current = { version, originalRoot, revisedRoot, entries: alignment };
+        }
+      }
+
+      const resolution = resolveTableStructureHint(originalRoot, revisedRoot, group.A, group.B, {
         ignoreSpaces,
-        ignoreFullHalfWidth
+        ignoreFullHalfWidth,
+        alignment
       });
       if (!resolution) return;
 
@@ -88,7 +130,7 @@ export function useTableStructureHint({
       });
       setHint(resolution.hint);
     },
-    [dismissTimer, enabled, ignoreFullHalfWidth, ignoreSpaces, paneA, paneB]
+    [dismissTimer, enabled, ignoreFullHalfWidth, ignoreSpaces, latestIndexVersion, paneA, paneB]
   );
 
   const show = useCallback(() => {

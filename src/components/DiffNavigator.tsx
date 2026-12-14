@@ -5,14 +5,10 @@ import { IgnoredDiffModal, LayoutNoiseModal } from '@/components/ReviewModals';
 import type { DocumentPair } from '@/types/document';
 import { getReviewNavigationModifier } from '@/utils/diffReview';
 import { DIFF_KINDS, formatComparisonSummary } from '@/utils/comparisonSummary';
+import { createModuleClass } from '@/utils/moduleClass';
 import styles from './DiffNavigator.module.css';
 
-function navClass(...names: Array<string | false | null | undefined>): string {
-  return names
-    .filter((name): name is string => Boolean(name))
-    .map((name) => (styles[name] ? `${name} ${styles[name]}` : name))
-    .join(' ');
-}
+const navClass = createModuleClass(styles);
 
 type DiffNavigatorProps = {
   summary: DiffSummary;

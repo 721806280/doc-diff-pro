@@ -1,6 +1,6 @@
 import type { DiffOperation, DiffTuple } from '@/types/diff';
 import { mappedNode, mappedOffset, type TextPositionMap } from './documentText';
-import { DIFF_EQUAL, LINE_BREAK_DIFF_ATTRIBUTE, SEMANTIC_DIFF_ATTRIBUTE } from './textDiffCore';
+import { DIFF_ELEMENT_SELECTOR, DIFF_EQUAL, LINE_BREAK_DIFF_ATTRIBUTE, SEMANTIC_DIFF_ATTRIBUTE } from './textDiffCore';
 
 type MarkupDiffOperation = Exclude<DiffOperation, 0>;
 type WrapperTag = 'del' | 'ins';
@@ -14,8 +14,7 @@ const MERGE_CONTAINER_SELECTOR = 'p, li, td, th, div, h1, h2, h3, h4, h5, h6, bl
 // bridge looks empty however wide it is.
 const BLOCKING_BRIDGE_SELECTOR =
   'p, li, td, th, table, tr, ol, ul, div, h1, h2, h3, h4, h5, h6, blockquote, pre, img, math';
-const DIFF_FRAGMENT_SELECTOR = 'ins[data-diff-id], del[data-diff-id]';
-const BRIDGE_BLOCKING_SELECTOR = `${BLOCKING_BRIDGE_SELECTOR}, ${DIFF_FRAGMENT_SELECTOR}`;
+const BRIDGE_BLOCKING_SELECTOR = `${BLOCKING_BRIDGE_SELECTOR}, ${DIFF_ELEMENT_SELECTOR}`;
 const MAX_MERGE_BRIDGE_LENGTH = 2;
 
 export function applyDiffMarkup(
@@ -25,7 +24,7 @@ export function applyDiffMarkup(
   targetOperation: MarkupDiffOperation,
   wrapperTag: WrapperTag,
   lineBreakLabel = 'Line break'
-): string {
+): void {
   const ranges = collectDiffRanges(diffs, targetOperation);
   const nodesToWrap = mapRangesToTextNodes(mapping, ranges);
   const ownerDocument = domElement.ownerDocument;
@@ -37,7 +36,7 @@ export function applyDiffMarkup(
   for (const range of ranges) {
     for (let index = range.start; index < range.start + range.length; index++) {
       const lineBreak = mapping.breaks?.get(index);
-      if (!lineBreak || lineBreak.closest(DIFF_FRAGMENT_SELECTOR)) continue;
+      if (!lineBreak || lineBreak.closest(DIFF_ELEMENT_SELECTOR)) continue;
       const wrapper = ownerDocument.createElement(wrapperTag);
       wrapper.dataset.diffId = range.groupId;
       wrapper.setAttribute(SEMANTIC_DIFF_ATTRIBUTE, lineBreakLabel);
@@ -50,7 +49,6 @@ export function applyDiffMarkup(
   }
 
   mergeNearbyDiffFragments(domElement, wrapperTag);
-  return domElement.innerHTML;
 }
 
 function collectDiffRanges(diffs: DiffTuple[], targetOperation: MarkupDiffOperation): DiffRange[] {

@@ -138,6 +138,16 @@ describe('diffReview', () => {
     ).toEqual([]);
   });
 
+  it('does not recommend unrelated image differences as similar based on dimension labels', () => {
+    const groups = new Map<number, DiffElementGroup>([
+      [1, { A: [imageElement('图片 800×600')], B: [imageElement('图片 800×600')] }],
+      [2, { A: [imageElement('图片 800×600')], B: [imageElement('图片 800×600')] }],
+      [3, { A: [imageElement('图片 800×500')], B: [imageElement('图片 800×500')] }]
+    ]);
+
+    expect(similarItemsFor({ groups, total: 3, currentIndex: 1, level: 'loose' })).toEqual([]);
+  });
+
   it('does not recommend body differences as similar to table differences', () => {
     const table = document.createElement('table');
     const cell = document.createElement('td');

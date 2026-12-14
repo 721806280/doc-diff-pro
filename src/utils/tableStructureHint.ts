@@ -1,11 +1,14 @@
-import type { DiffTableContextHint, DiffTableRowPreview, DiffTableRowPreviewRole, LayoutNoiseSide } from '@/types/diff';
+import type { DiffTableContextHint, LayoutNoiseSide } from '@/types/diff';
+import { diceSimilarity } from './bigramSimilarity';
 import { normalizeText } from './documentText';
-import { alignDocumentTables } from './tableAlignment';
+import { alignDocumentTables, directTableRows, type TableAlignmentEntry } from './tableAlignment';
 import { longestCommonSubsequenceLength } from './longestCommonSubsequence';
 
 export type TableStructureHintOptions = {
   ignoreSpaces: boolean;
   ignoreFullHalfWidth: boolean;
+  /** Optional precomputed table alignment for the current comparison result. */
+  alignment?: readonly TableAlignmentEntry[];
 };
 
 export type TableStructureResolution = {
@@ -35,19 +38,9 @@ type TableContext = {
   contextRowSet: ReadonlySet<Element>;
 };
 
-type TableDiagnosis = Omit<DiffTableContextHint, 'tableNumber' | 'originalRows' | 'revisedRows' | 'rowPreviews'> & {
+type TableDiagnosis = Omit<DiffTableContextHint, 'tableNumber'> & {
   candidateIndex?: number;
   candidateRows?: HTMLTableRowElement[];
-  previewSources?: RowPreviewSource[];
-};
-
-type RowPreviewSource = {
-  side: LayoutNoiseSide;
-  rows: HTMLTableRowElement[];
-  rowIndex: number;
-  rowEndIndex?: number;
-  role: DiffTableRowPreviewRole;
-  missing?: boolean;
 };
 
 type SplitRowWindowMatch = {
@@ -60,15 +53,17 @@ type SplitRowMatch = SplitRowWindowMatch & {
   compactIndex: number;
 };
 
-const PREVIEW_LIMIT = 52;
 /** A merged window must cover this much of the compact row to be reported. */
 const MIN_SPLIT_ROW_SCORE = 0.72;
 /** Below this, two cells are treated as unrelated rather than a weak match. */
 const MIN_CELL_MATCH_SCORE = 0.72;
 /** Floor applied when one cell fully contains the other; see textSimilarity. */
 const CONTAINMENT_MATCH_SCORE = 0.72;
-const HIGH_CONFIDENCE_SPLIT_ROW_SCORE = 0.92;
 const MAX_SPLIT_ROW_WINDOW = 3;
+/** Above this cell length, switch from O(n*m) LCS to linear bigram Dice similarity. */
+const MAX_EXACT_CELL_SIMILARITY_LENGTH = 64;
+/** Cap on normalized cell characters inspected by bigram similarity. */
+const MAX_CELL_SIMILARITY_LENGTH = 2048;
 /** Not whitespace, so structureNormalize leaves it in the row signature. */
 const CELL_SEPARATOR = '\u0000';
 
@@ -83,7 +78,7 @@ const CELL_SEPARATOR = '\u0000';
  */
 function structureNormalize(text: string): string {
   return normalizeText(text, true, false)
-    .replace(/[​‌‍﻿]/g, '')
+    .replace(/[\u200b\u200c\u200d\ufeff]/g, '')
     .replace(/\r\n?/g, '\n')
     .replace(/\s+/g, '');
 }
@@ -95,7 +90,7 @@ export function resolveTableStructureHint(
   revisedElements: HTMLElement[],
   options: TableStructureHintOptions
 ): TableStructureResolution | null {
-  const context = createTableContext(originalRoot, revisedRoot, originalElements, revisedElements);
+  const context = createTableContext(originalRoot, revisedRoot, originalElements, revisedElements, options.alignment);
   if (!context) return null;
   if (shouldSuppressInCellFormattingHint(context, originalElements, revisedElements, options)) return null;
 
@@ -109,11 +104,12 @@ function createTableContext(
   originalRoot: HTMLElement | null,
   revisedRoot: HTMLElement | null,
   originalElements: HTMLElement[],
-  revisedElements: HTMLElement[]
+  revisedElements: HTMLElement[],
+  alignment?: readonly TableAlignmentEntry[]
 ): TableContext | null {
   if (!originalRoot || !revisedRoot) return null;
 
-  const tablePair = findTablePair(originalRoot, revisedRoot, originalElements, revisedElements);
+  const tablePair = findTablePair(originalRoot, revisedRoot, originalElements, revisedElements, alignment);
   if (!tablePair) return null;
 
   const contextRows = collectContextRows(originalElements, revisedElements);
@@ -137,8 +133,8 @@ function shouldSuppressInCellFormattingHint(
 ): boolean {
   if (options.ignoreSpaces && options.ignoreFullHalfWidth) return false;
 
-  const originalPositions = diffElementCellPositions(context.originalTable, originalElements);
-  const revisedPositions = diffElementCellPositions(context.revisedTable, revisedElements);
+  const originalPositions = diffElementCellPositions(context.originalTable, context.original.rows, originalElements);
+  const revisedPositions = diffElementCellPositions(context.revisedTable, context.revised.rows, revisedElements);
   if (originalPositions.length === 0 || revisedPositions.length === 0) return false;
 
   const originalRowIndex = singleSharedRowIndex(originalPositions);
@@ -154,13 +150,14 @@ function findTablePair(
   originalRoot: HTMLElement,
   revisedRoot: HTMLElement,
   originalElements: HTMLElement[],
-  revisedElements: HTMLElement[]
+  revisedElements: HTMLElement[],
+  cachedAlignment?: readonly TableAlignmentEntry[]
 ): { tableIndex: number; originalTable: HTMLTableElement; revisedTable: HTMLTableElement } | null {
   const originalInfo = findDiffTableInfo(originalRoot, originalElements);
   const revisedInfo = findDiffTableInfo(revisedRoot, revisedElements);
   if (!originalInfo && !revisedInfo) return null;
 
-  const alignment = alignDocumentTables(originalRoot, revisedRoot);
+  const alignment = cachedAlignment ?? alignDocumentTables(originalRoot, revisedRoot);
   const entry = alignment.find(
     (candidate) =>
       (!originalInfo || candidate.original === originalInfo.table) &&
@@ -215,21 +212,9 @@ function detectSingleRowChange(context: TableContext, candidateSide: LayoutNoise
 
   return {
     kind: candidateSide === 'revised' ? 'single-row-inserted' : 'single-row-deleted',
-    confidence: 'high',
     candidateSide,
     candidateRow: candidateIndex + 1,
-    candidateIndex,
-    candidatePreview: rowPreview(candidateRow),
-    previewSources: [
-      actualRowPreviewSource(candidateSide, candidateData.rows, candidateIndex, 'candidate'),
-      {
-        side: oppositeSide(candidateSide),
-        rows: [],
-        rowIndex: candidateIndex,
-        role: 'missing',
-        missing: true
-      }
-    ]
+    candidateIndex
   };
 }
 
@@ -274,17 +259,11 @@ function findAdjacentRowShift(
 
   return {
     kind: 'row-content-shift',
-    confidence: bestMatch.score >= HIGH_CONFIDENCE_SPLIT_ROW_SCORE ? 'high' : 'medium',
     candidateSide: splitSide,
     candidateRow: bestMatch.splitIndex + 1,
     candidateRowEnd: bestMatch.splitIndex + bestMatch.splitRows.length,
     candidateIndex: bestMatch.splitIndex,
-    candidateRows: bestMatch.splitRows,
-    candidatePreview: rowsPreview(bestMatch.splitRows),
-    previewSources: [
-      actualRowPreviewSource(compactSide, compactData.rows, bestMatch.compactIndex, 'focus'),
-      actualRowsPreviewSource(splitSide, bestMatch.splitRows, bestMatch.splitIndex, 'candidate')
-    ]
+    candidateRows: bestMatch.splitRows
   };
 }
 
@@ -347,32 +326,13 @@ function detectCellCountMismatch(context: TableContext): TableDiagnosis | null {
 
     const candidateSide = originalCells < revisedCells ? 'original' : 'revised';
     const candidateRow = candidateSide === 'original' ? originalIndex + 1 : revisedIndex + 1;
-    const candidateRowElement = candidateSide === 'original' ? originalRow : revisedRow;
 
     return {
       kind: 'cell-count-mismatch',
-      confidence: 'high',
       candidateSide,
       candidateRow,
       candidateIndex: candidateRow - 1,
-      candidateRows: [originalRow, revisedRow],
-      candidatePreview: rowPreview(candidateRowElement),
-      originalCells,
-      revisedCells,
-      previewSources: [
-        actualRowPreviewSource(
-          'original',
-          context.original.rows,
-          originalIndex,
-          candidateSide === 'original' ? 'candidate' : 'focus'
-        ),
-        actualRowPreviewSource(
-          'revised',
-          context.revised.rows,
-          revisedIndex,
-          candidateSide === 'revised' ? 'candidate' : 'focus'
-        )
-      ]
+      candidateRows: [originalRow, revisedRow]
     };
   }
 
@@ -385,123 +345,13 @@ function buildResolution(context: TableContext, diagnosis: TableDiagnosis): Tabl
   return {
     hint: {
       tableNumber: context.tableNumber,
-      originalRows: context.original.rows.length,
-      revisedRows: context.revised.rows.length,
       kind: diagnosis.kind,
-      confidence: diagnosis.confidence,
       candidateSide: diagnosis.candidateSide,
       candidateRow: diagnosis.candidateRow,
-      candidateRowEnd: diagnosis.candidateRowEnd,
-      candidatePreview: diagnosis.candidatePreview,
-      originalCells: diagnosis.originalCells,
-      revisedCells: diagnosis.revisedCells,
-      rowPreviews: buildRowPreviews(context, diagnosis)
+      candidateRowEnd: diagnosis.candidateRowEnd
     },
     contextRows: context.contextRows,
     candidateRows
-  };
-}
-
-function buildRowPreviews(
-  context: TableContext,
-  diagnosis: TableDiagnosis
-): Record<LayoutNoiseSide, DiffTableRowPreview[]> {
-  const previews: Record<LayoutNoiseSide, DiffTableRowPreview[]> = {
-    original: [],
-    revised: []
-  };
-  const seen = new Set<string>();
-  const sources = diagnosis.previewSources?.length
-    ? diagnosis.previewSources
-    : defaultRowPreviewSources(context, diagnosis);
-
-  sources.forEach((source) => {
-    const preview = createRowPreview(source);
-    if (!preview) return;
-
-    const key = [
-      preview.side,
-      preview.row,
-      preview.rowEnd ?? preview.row,
-      preview.role,
-      preview.missing ? 'missing' : 'present'
-    ].join(':');
-    if (seen.has(key)) return;
-
-    seen.add(key);
-    previews[preview.side].push(preview);
-  });
-
-  return {
-    original: previews.original.slice(0, 3),
-    revised: previews.revised.slice(0, 3)
-  };
-}
-
-function defaultRowPreviewSources(context: TableContext, diagnosis: TableDiagnosis): RowPreviewSource[] {
-  if (diagnosis.candidateSide && diagnosis.candidateIndex !== undefined) {
-    return resolveCandidateRows(context, diagnosis).map((row, offset) => ({
-      side: diagnosis.candidateSide as LayoutNoiseSide,
-      rows: [row],
-      rowIndex: (diagnosis.candidateIndex as number) + offset,
-      role: 'candidate'
-    }));
-  }
-
-  return pairContextRows(context)
-    .slice(0, 2)
-    .flatMap(([originalIndex, revisedIndex]) => [
-      actualRowPreviewSource('original', context.original.rows, originalIndex, 'focus'),
-      actualRowPreviewSource('revised', context.revised.rows, revisedIndex, 'focus')
-    ]);
-}
-
-function actualRowPreviewSource(
-  side: LayoutNoiseSide,
-  rows: HTMLTableRowElement[],
-  rowIndex: number,
-  role: DiffTableRowPreviewRole
-): RowPreviewSource {
-  return actualRowsPreviewSource(side, rows.slice(rowIndex, rowIndex + 1), rowIndex, role);
-}
-
-function actualRowsPreviewSource(
-  side: LayoutNoiseSide,
-  rows: HTMLTableRowElement[],
-  rowIndex: number,
-  role: DiffTableRowPreviewRole
-): RowPreviewSource {
-  return {
-    side,
-    rows,
-    rowIndex,
-    rowEndIndex: rowIndex + rows.length - 1,
-    role
-  };
-}
-
-function createRowPreview(source: RowPreviewSource): DiffTableRowPreview | null {
-  if (source.missing) {
-    return {
-      side: source.side,
-      row: source.rowIndex + 1,
-      rowEnd: source.rowEndIndex === undefined ? undefined : source.rowEndIndex + 1,
-      preview: '',
-      role: source.role,
-      missing: true
-    };
-  }
-
-  const rows = source.rows.filter(Boolean);
-  if (rows.length === 0) return null;
-
-  return {
-    side: source.side,
-    row: source.rowIndex + 1,
-    rowEnd: source.rowEndIndex === undefined ? undefined : source.rowEndIndex + 1,
-    preview: rowsPreview(rows),
-    cellCount: rows.reduce((count, row) => count + physicalCellCount(row), 0),
-    role: source.role
   };
 }
 
@@ -521,8 +371,8 @@ function oppositeSide(side: LayoutNoiseSide): LayoutNoiseSide {
 }
 
 function pairContextRows(context: TableContext): Array<[number, number]> {
-  const originalIndexes = contextRowIndexes(context.original.rows, context.contextRows);
-  const revisedIndexes = contextRowIndexes(context.revised.rows, context.contextRows);
+  const originalIndexes = contextRowIndexes(context.original.rows, context.contextRowSet);
+  const revisedIndexes = contextRowIndexes(context.revised.rows, context.contextRowSet);
 
   if (originalIndexes.length > 0 && revisedIndexes.length > 0) {
     return originalIndexes.flatMap((originalIndex) =>
@@ -543,8 +393,8 @@ function pairContextRows(context: TableContext): Array<[number, number]> {
     .filter(([originalIndex]) => originalIndex >= 0);
 }
 
-function contextRowIndexes(rows: HTMLTableRowElement[], contextRows: HTMLElement[]): number[] {
-  return rows.map((row, index) => (contextRows.includes(row) ? index : -1)).filter((index) => index >= 0);
+function contextRowIndexes(rows: HTMLTableRowElement[], contextRowSet: ReadonlySet<Element>): number[] {
+  return rows.map((row, index) => (contextRowSet.has(row) ? index : -1)).filter((index) => index >= 0);
 }
 
 function touchesContextRows(rows: HTMLTableRowElement[], contextRowSet: ReadonlySet<Element>): boolean {
@@ -583,12 +433,11 @@ function cellCoverageScore(sourceCells: string[], targetCells: string[]): number
 
     const sourceCell = sourceCells[index];
     if (sourceCell === undefined) continue;
-    const bestIndex = findBestCellMatch(sourceCell, availableTargets);
-    const bestTarget = bestIndex < 0 ? undefined : availableTargets[bestIndex];
-    if (bestTarget === undefined) continue;
+    const match = findBestCellMatch(sourceCell, availableTargets);
+    if (!match) continue;
 
-    score += textSimilarity(sourceCell, bestTarget);
-    availableTargets.splice(bestIndex, 1);
+    score += match.score;
+    availableTargets.splice(match.index, 1);
   }
 
   return score / denominator;
@@ -596,10 +445,10 @@ function cellCoverageScore(sourceCells: string[], targetCells: string[]): number
 
 /**
  * True when the two lengths are close enough that textSimilarity could still
- * reach MIN_CELL_MATCH_SCORE, so the O(n*m) subsequence scan is worth running.
+ * reach MIN_CELL_MATCH_SCORE, so the subsequence/bigram scan is worth running.
  *
  * Containment yields at least the score floor only from a ratio of 0.5, and
- * the subsequence branch is bounded by 2r/(1+r), which is 0.67 at r = 0.5.
+ * the subsequence/Dice branches are bounded by 2r/(1+r), which is 0.67 at r = 0.5.
  * Below that ratio neither branch can clear 0.72.
  */
 function couldReachCellMatch(left: string, right: string): boolean {
@@ -608,7 +457,7 @@ function couldReachCellMatch(left: string, right: string): boolean {
   return Math.min(left.length, right.length) / longest >= 0.5;
 }
 
-function findBestCellMatch(sourceCell: string, targetCells: string[]): number {
+function findBestCellMatch(sourceCell: string, targetCells: string[]): { index: number; score: number } | null {
   let bestIndex = -1;
   let bestScore = 0;
 
@@ -621,7 +470,7 @@ function findBestCellMatch(sourceCell: string, targetCells: string[]): number {
     bestIndex = index;
   });
 
-  return bestScore >= MIN_CELL_MATCH_SCORE ? bestIndex : -1;
+  return bestScore >= MIN_CELL_MATCH_SCORE ? { index: bestIndex, score: bestScore } : null;
 }
 
 function textSimilarity(left: string, right: string): number {
@@ -633,6 +482,11 @@ function textSimilarity(left: string, right: string): number {
   if (longer.includes(shorter)) {
     const containmentRatio = shorter.length / longer.length;
     return containmentRatio >= 0.5 ? Math.max(CONTAINMENT_MATCH_SCORE, containmentRatio) : containmentRatio;
+  }
+
+  // Keep main-thread hint resolution bounded on multi-paragraph contract cells.
+  if (Math.max(left.length, right.length) > MAX_EXACT_CELL_SIMILARITY_LENGTH) {
+    return diceSimilarity(left.slice(0, MAX_CELL_SIMILARITY_LENGTH), right.slice(0, MAX_CELL_SIMILARITY_LENGTH));
   }
 
   const commonLength = longestCommonSubsequenceLength(left, right);
@@ -680,27 +534,6 @@ function tableElements(root: HTMLElement): HTMLTableElement[] {
   return Array.from(root.querySelectorAll<HTMLTableElement>('table'));
 }
 
-function directTableRows(table: HTMLTableElement): HTMLTableRowElement[] {
-  return Array.from(table.querySelectorAll<HTMLTableRowElement>('tr')).filter((row) => row.closest('table') === table);
-}
-
-function rowPreview(row: HTMLTableRowElement): string {
-  const preview = Array.from(row.cells)
-    .map((cell) => (cell.textContent ?? '').replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join(' | ');
-
-  return truncatePreview(preview);
-}
-
-function rowsPreview(rows: HTMLTableRowElement[]): string {
-  return truncatePreview(rows.map(rowPreview).filter(Boolean).join(' / '));
-}
-
-function truncatePreview(preview: string): string {
-  return preview.length > PREVIEW_LIMIT ? `${preview.slice(0, PREVIEW_LIMIT - 1)}...` : preview;
-}
-
 function collectContextRows(originalElements: HTMLElement[], revisedElements: HTMLElement[]): HTMLElement[] {
   const rows = new Set<HTMLElement>();
 
@@ -717,9 +550,11 @@ type TableCellPosition = {
   cellIndex: number;
 };
 
-function diffElementCellPositions(table: HTMLTableElement, elements: HTMLElement[]): TableCellPosition[] {
-  const rows = directTableRows(table);
-
+function diffElementCellPositions(
+  table: HTMLTableElement,
+  rows: HTMLTableRowElement[],
+  elements: HTMLElement[]
+): TableCellPosition[] {
   return elements.flatMap((element) => {
     const row = element.closest<HTMLTableRowElement>('tr');
     const cell = element.closest<HTMLTableCellElement>('td, th');

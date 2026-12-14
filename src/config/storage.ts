@@ -9,8 +9,12 @@
 
 /** Returns localStorage when available, otherwise null. */
 export function getLocalStorage(): Storage | null {
-  if (typeof localStorage === 'undefined') return null;
-  return localStorage;
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    // Sandboxed iframes and strict privacy modes can throw SecurityError on getter access.
+    return null;
+  }
 }
 
 /**

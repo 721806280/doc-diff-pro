@@ -17,6 +17,8 @@ export const DIFF_INSERT = 1 satisfies DiffOperation;
 const MIN_SIMILARITY = 0;
 const MAX_SIMILARITY = 1;
 const DIFF_ID_PREFIX = 'diff-';
+/** Selector shared by markup, group refinement, indexing and interaction handlers. */
+export const DIFF_ELEMENT_SELECTOR = 'ins[data-diff-id], del[data-diff-id]';
 
 /** Marks a `<del>`/`<ins>` that wraps an image, and carries its review label. */
 export const IMAGE_DIFF_ATTRIBUTE = 'data-diff-image';
@@ -50,31 +52,16 @@ export function parseDiffId(id: string): number {
   return Number.parseInt(id.slice(DIFF_ID_PREFIX.length), 10);
 }
 
-export function summarizeDiffs(
-  diffs: DiffTuple[],
-  granularity: DiffGranularity,
-  originalLength: number,
-  revisedLength: number
-): DiffSummary {
-  return assignDiffGroups(diffs, getGapThreshold(granularity), originalLength, revisedLength);
-}
-
 /**
- * Numbers the differences and tags each diff entry with the group it belongs
- * to.
+ * Tags each edit entry in `diffs` with its group id in place and returns the
+ * operations observed in each group.
  *
- * A group is a run of edits that reads as one change. Edits separated by a
- * short enough stretch of unchanged text stay in the same group, so that a
- * reworded phrase arrives as one difference rather than one per surviving
- * word. What counts as short enough is the caller's gap threshold, which
- * follows the granularity the reader chose.
+ * Kept separate from `summarizeDiffs` so callers that only need group ids
+ * (such as post-enrichment markup or table-cell repair) invoke the mutation
+ * explicitly instead of discarding a summary.
  */
-function assignDiffGroups(
-  diffs: DiffTuple[],
-  gapThreshold: number,
-  originalLength: number,
-  revisedLength: number
-): DiffSummary {
+export function assignDiffGroupIds(diffs: DiffTuple[], granularity: DiffGranularity): Map<string, Set<DiffOperation>> {
+  const gapThreshold = getGapThreshold(granularity);
   let groupCount = 0;
   let inGroup = false;
   const groupOperations = new Map<string, Set<DiffOperation>>();
@@ -103,6 +90,16 @@ function assignDiffGroups(
     if (!bridgesChanges) inGroup = false;
   }
 
+  return groupOperations;
+}
+
+export function summarizeDiffs(
+  diffs: DiffTuple[],
+  granularity: DiffGranularity,
+  originalLength: number,
+  revisedLength: number
+): DiffSummary {
+  const groupOperations = assignDiffGroupIds(diffs, granularity);
   return buildDiffSummary(groupOperations, diffs, originalLength, revisedLength);
 }
 

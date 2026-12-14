@@ -30,6 +30,7 @@ import {
   type ImageDescriptorTable
 } from './imageDescriptor';
 import { UNRENDERABLE_IMAGE_ATTRIBUTE } from './sanitizeDocumentHtml';
+import { longestIncreasingSubsequence } from './longestIncreasingSubsequence';
 import { alignSequences } from './tableAlignment';
 import {
   createEmptyImageComparisonSummary,
@@ -277,33 +278,9 @@ function exactImagePairs(original: ImageOccurrence[], revised: ImageOccurrence[]
     });
   }
 
-  // Length of the increasing run starting at each candidate, in O(n log n).
-  // Recovering forwards preserves the earliest occurrence when runs tie.
-  const lengths = new Uint32Array(candidates.length);
-  const tails: number[] = [];
-  for (let index = candidates.length - 1; index >= 0; index--) {
-    const value = -candidates[index]!.revised.index;
-    let low = 0;
-    let high = tails.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if (tails[middle]! < value) low = middle + 1;
-      else high = middle;
-    }
-    tails[low] = value;
-    lengths[index] = low + 1;
-  }
-  const anchors: ExactImagePair[] = [];
-  const moved: ExactImagePair[] = [];
-  let remaining = tails.length;
-  let previous = -1;
-  candidates.forEach((pair, index) => {
-    if (remaining > 0 && pair.revised.index > previous && lengths[index]! >= remaining) {
-      anchors.push(pair);
-      previous = pair.revised.index;
-      remaining--;
-    } else if (pair.unique) moved.push(pair);
-  });
+  const anchors = longestIncreasingSubsequence(candidates, (pair) => pair.revised.index);
+  const anchorSet = new Set(anchors);
+  const moved = candidates.filter((pair) => pair.unique && !anchorSet.has(pair));
   return { anchors, moved, candidates };
 }
 

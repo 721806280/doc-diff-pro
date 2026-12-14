@@ -57,7 +57,8 @@ const PAGE_NUMBER_PATTERNS = [
 ];
 const PAGE_DECORATION_EDGE_PATTERN = /^[\s\-_=–—―·•*~|]+|[\s\-_=–—―·•*~|]+$/g;
 const PAGE_BRACKET_PATTERN = /[()[\]{}（）【】〔〕［］]/g;
-const LAYOUT_KEYWORD_PATTERN = /(confidential|copyright|all rights reserved|内部资料|保密|版权所有|机密|页眉|页脚)/i;
+const LAYOUT_KEYWORD_PATTERN =
+  /(confidential|copyright|all\s+rights\s+reserved|内部资料|保密|版权所有|机密|页眉|页脚)/i;
 const CONTACT_OR_IDENTIFIER_PATTERN =
   /(www\.|https?:\/\/|电话|传真|编号|文件号|版本|tel[:：]|fax[:：]|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i;
 // Repetition alone is not layout evidence: confidentiality clauses and contact
@@ -209,7 +210,11 @@ function normalizeHints(hints: LayoutNoiseHints): LayoutHintIndex {
 
   hints.exact.forEach((hint) => {
     addNormalizedHint(hint, normalizedHints.exact, isUsableHint);
-    collectFragmentHintsFromText(hint, normalizedHints.fragments);
+    const derivedFragments = new Set<string>();
+    collectFragmentHintsFromText(hint, derivedFragments);
+    derivedFragments.forEach((fragment) =>
+      addNormalizedHint(fragment, normalizedHints.fragments, isUsableFragmentHint)
+    );
   });
   hints.fragments.forEach((hint) => {
     addNormalizedHint(hint, normalizedHints.fragments, isUsableFragmentHint);
@@ -259,9 +264,9 @@ function classifyLayoutArtifact(
   const frequency = frequencies.get(normalized) ?? 0;
   if (frequency < MIN_REPEAT_COUNT || normalized.length > MAX_REPEAT_LINE_LENGTH) return null;
 
+  const rawNfkc = rawText.normalize('NFKC');
   return REPEATED_LAYOUT_NOTICE_PATTERN.test(normalized) ||
-    (hasPageMarker(rawText) &&
-      (LAYOUT_KEYWORD_PATTERN.test(normalized) || CONTACT_OR_IDENTIFIER_PATTERN.test(normalized)))
+    (hasPageMarker(rawText) && (LAYOUT_KEYWORD_PATTERN.test(rawNfkc) || CONTACT_OR_IDENTIFIER_PATTERN.test(rawNfkc)))
     ? 'repeated-layout-text'
     : null;
 }

@@ -1,12 +1,8 @@
 import type { ColorScheme } from '@/utils/themeColor';
+import { createModuleClass } from '@/utils/moduleClass';
 import styles from './AppHeader.module.css';
 
-export function headerClass(...names: Array<string | false | null | undefined>): string {
-  return names
-    .filter((name): name is string => Boolean(name))
-    .map((name) => (styles[name] ? `${name} ${styles[name]}` : name))
-    .join(' ');
-}
+export const headerClass = createModuleClass(styles);
 
 export function BrandLogoIcon() {
   return (

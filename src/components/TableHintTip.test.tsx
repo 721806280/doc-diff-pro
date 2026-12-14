@@ -11,10 +11,7 @@ const i18n = messages['zh-CN'];
 function hintWith(overrides: Partial<DiffTableContextHint> = {}): DiffTableContextHint {
   return {
     kind: 'single-row-inserted',
-    confidence: 'high',
     tableNumber: 2,
-    originalRows: 4,
-    revisedRows: 5,
     candidateRow: 3,
     ...overrides
   };

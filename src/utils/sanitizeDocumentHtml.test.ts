@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sanitizeDocumentHtml } from './sanitizeDocumentHtml';
 
 describe('sanitizeDocumentHtml', () => {
@@ -132,5 +132,28 @@ describe('sanitizeDocumentHtml', () => {
     expect(body.querySelector('a')?.rel).toBe('noopener noreferrer');
     expect(body.querySelector('svg')).toBeNull();
     expect(body.querySelector('math')?.textContent).toBe('formula');
+  });
+
+  it('retries dompurify loading after a transient initialization failure', async () => {
+    vi.resetModules();
+    const real = await import('dompurify');
+    let fail = true;
+    vi.doMock('dompurify', () => ({
+      default: (root: typeof window) => {
+        if (fail) {
+          fail = false;
+          throw new Error('DOMPurify init failed');
+        }
+        return real.default(root);
+      }
+    }));
+    try {
+      const fresh = await import('./sanitizeDocumentHtml');
+      await expect(fresh.sanitizeDocumentHtml('<p>first</p>')).rejects.toThrow('DOMPurify init failed');
+      await expect(fresh.sanitizeDocumentHtml('<p>second<script>alert(1)</script></p>')).resolves.toBe('<p>second</p>');
+    } finally {
+      vi.doUnmock('dompurify');
+      vi.resetModules();
+    }
   });
 });

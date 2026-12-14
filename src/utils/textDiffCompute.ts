@@ -122,7 +122,7 @@ function appendParagraphDiff(
   // that was lightly edited, and setting them aside is what keeps even an
   // oversized paragraph inside the exact budget.
   const prefix = commonPrefixLength(original, revised);
-  const suffix = commonSuffixLength(original.slice(prefix), revised.slice(prefix));
+  const suffix = commonSuffixLength(original, revised, prefix);
   const originalMiddle = original.slice(prefix, original.length - suffix);
   const revisedMiddle = revised.slice(prefix, revised.length - suffix);
 
@@ -239,20 +239,20 @@ function append(diffs: DiffTuple[], operation: DiffTuple[0], text: string): void
  * surrogates in the markup, which is a corrupted document rather than a
  * mismatched one.
  */
-function commonPrefixLength(left: string, right: string): number {
+export function commonPrefixLength(left: string, right: string): number {
   const limit = Math.min(left.length, right.length);
   let length = 0;
   while (length < limit && left[length] === right[length]) length++;
 
-  return isHighSurrogate(left.charCodeAt(length - 1)) ? length - 1 : length;
+  return length > 0 && isHighSurrogate(left.charCodeAt(length - 1)) ? length - 1 : length;
 }
 
-function commonSuffixLength(left: string, right: string): number {
-  const limit = Math.min(left.length, right.length);
+export function commonSuffixLength(left: string, right: string, prefixLength = 0): number {
+  const limit = Math.min(left.length, right.length) - prefixLength;
   let length = 0;
   while (length < limit && left[left.length - length - 1] === right[right.length - length - 1]) length++;
 
-  return isLowSurrogate(left.charCodeAt(left.length - length)) ? length - 1 : length;
+  return length > 0 && isLowSurrogate(left.charCodeAt(left.length - length)) ? length - 1 : length;
 }
 
 function isHighSurrogate(code: number): boolean {

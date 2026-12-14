@@ -121,7 +121,9 @@ export function findSimilarReviewItems(options: {
   level: SimilarDiffLevel;
 }): SimilarDiffItem[] {
   const current = options.signatures.find((entry) => entry.item.index === options.currentIndex);
-  if (!current?.signature) return [];
+  // Image previews hold only a generic label and dimensions ("Image 800×600"),
+  // never visual identity, so text similarity would match unrelated figures.
+  if (!current?.signature || current.item.context === 'image') return [];
 
   const threshold = SIMILAR_DIFF_THRESHOLDS[options.level];
   const candidates: SimilarDiffItem[] = [];

@@ -157,4 +157,30 @@ describe('layoutNoise', () => {
     expect(root.textContent).toContain(longText);
     expect(root.textContent).toContain('* * *');
   });
+
+  it('filters repeated contact/URL/English keyword lines that carry a page marker', () => {
+    const root = bodyFromHtml(
+      '<p>Page 1 | https://example.com</p><p>Body 1</p><p>Page 1 | https://example.com</p>' +
+        '<p>Page 2 - All Rights Reserved</p><p>Body 2</p><p>Page 2 - All Rights Reserved</p>' +
+        '<p>第 3 页 tel: 010-12345678</p><p>Body 3</p><p>第 3 页 tel: 010-12345678</p>' +
+        '<p>Page 4 review@example.com</p><p>Body 4</p><p>Page 4 review@example.com</p>'
+    );
+    const result = removeLayoutNoise(root, { hints: { exact: [], fragments: [] }, enabled: true });
+
+    expect(result.filteredCount).toBe(8);
+    expect(result.removedItems.every((item) => item.reason === 'repeated-layout-text')).toBe(true);
+    expect(root.textContent).toBe('Body 1Body 2Body 3Body 4');
+  });
+
+  it('normalizes fragments derived from mixed-case exact hints before matching body lines', () => {
+    const root = bodyFromHtml('<p>Page 2 - ACME Corp.</p><p>Contract clause</p>');
+    const result = removeLayoutNoise(root, {
+      hints: { exact: ['ACME Corp.; Support: Legal Dept'], fragments: [] },
+      enabled: true
+    });
+
+    expect(result.filteredCount).toBe(1);
+    expect(result.removedItems).toEqual([{ reason: 'hint', text: 'Page 2 - ACME Corp.' }]);
+    expect(root.textContent).toBe('Contract clause');
+  });
 });
