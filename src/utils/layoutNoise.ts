@@ -122,7 +122,7 @@ export function removeLayoutNoise(root: HTMLElement, options: LayoutNoiseFilterO
   let filteredCount = 0;
 
   for (const element of candidates) {
-    if (!element.isConnected) continue;
+    if (!root.contains(element)) continue;
 
     const rawText = element.textContent ?? '';
     const normalized = normalizeLayoutText(rawText);

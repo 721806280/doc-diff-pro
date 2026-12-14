@@ -107,6 +107,44 @@ function documentWith(body: string): Record<string, string> {
 }
 
 describe('scanDocxParts', () => {
+  it('retains earlier entries when the final central-directory filename is truncated', async () => {
+    const archive = zip({
+      'word/document.xml': bodyPartXml(CHART_DRAWING),
+      'word/header1.xml': bodyPartXml(CHART_DRAWING, 'hdr')
+    });
+    const view = new DataView(archive);
+    const directory = view.getUint32(archive.byteLength - 6, true);
+    const second = directory + 46 + 'word/document.xml'.length;
+    view.setUint16(second + 28, 0xffff, true);
+    expect((await scanDocxParts(archive)).graphics.nativeGraphics).toBe(1);
+  });
+
+  it('skips an entry that declares oversized XML while retaining the other body parts', async () => {
+    const archive = zip({
+      'word/document.xml': bodyPartXml(CHART_DRAWING),
+      'word/header1.xml': bodyPartXml(CHART_DRAWING, 'hdr')
+    });
+    const view = new DataView(archive);
+    const directory = view.getUint32(archive.byteLength - 6, true);
+    view.setUint32(directory + 24, 16 * 1024 * 1024 + 1, true);
+    expect((await scanDocxParts(archive)).graphics.nativeGraphics).toBe(1);
+  });
+
+  it('cancels oversized inflation even when the directory understates the XML size', async () => {
+    const archive = zip(
+      {
+        'word/document.xml': bodyPartXml(CHART_DRAWING + ' '.repeat(16 * 1024 * 1024)),
+        'word/header1.xml': bodyPartXml(CHART_DRAWING, 'hdr')
+      },
+      { deflate: true }
+    );
+    const view = new DataView(archive);
+    const directory = view.getUint32(archive.byteLength - 6, true);
+    view.setUint32(directory + 24, 1, true);
+    expect(archive.byteLength).toBeLessThan(100_000);
+    expect((await scanDocxParts(archive)).graphics.nativeGraphics).toBe(1);
+  });
+
   it('counts a drawing Word rendered itself, which the converter drops in silence', async () => {
     // The case that motivates the whole module: mammoth collects the `pic:pic`
     // descendants of a drawing, so a chart yields neither an element nor a

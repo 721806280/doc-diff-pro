@@ -1,7 +1,43 @@
 import { describe, expect, it, vi } from 'vitest';
-import { sanitizeDocumentHtml } from './sanitizeDocumentHtml';
+import { isAllowedStyleDeclaration, sanitizeDocumentHtml } from './sanitizeDocumentHtml';
 
 describe('sanitizeDocumentHtml', () => {
+  it('removes stylesheets and image-valued declarations while retaining list and border formatting', async () => {
+    const sanitized = await sanitizeDocumentHtml(
+      '<p>hi</p><style>.app-header { display: none; }</style>' +
+        '<math><style>.math-hide { display: none; }</style><mi>a</mi></math>' +
+        '<p style=\'border: 1px solid red; border-image-outset: 1px; border-image-source: url("https://tracker.example/a"); ' +
+        'list-style-image: url("https://tracker.example/b"); list-style-type: square; ' +
+        "list-style-position: inside'>item</p>"
+    );
+    const body = new DOMParser().parseFromString(sanitized, 'text/html').body;
+    const style = body.querySelectorAll('p')[1]!.style;
+    expect(body.querySelector('style')).toBeNull();
+    expect(sanitized).not.toContain('.app-header');
+    expect(sanitized).not.toContain('.math-hide');
+    expect(sanitized).not.toContain('tracker.example');
+    expect(style.getPropertyValue('border')).toBe('1px solid red');
+    expect(style.getPropertyValue('border-image-outset')).toBe('');
+    expect(style.getPropertyValue('border-image-source')).toBe('');
+    expect(style.getPropertyValue('list-style-image')).toBe('');
+    expect(style.listStyleType).toBe('square');
+    expect(style.listStylePosition).toBe('inside');
+  });
+
+  it('rejects border-image, list-style-image, and CSS Images 4 URL functions directly', () => {
+    expect(isAllowedStyleDeclaration('border-image-source', 'image-set("https://tracker.example/a" 1x)')).toBe(false);
+    expect(isAllowedStyleDeclaration('border-image', 'linear-gradient(red, blue) 1')).toBe(false);
+    expect(isAllowedStyleDeclaration('list-style-image', 'image-set("https://tracker.example/b" 1x)')).toBe(false);
+    expect(isAllowedStyleDeclaration('list-style', 'square')).toBe(false);
+    expect(isAllowedStyleDeclaration('color', 'image-set("https://tracker.example/c" 1x)')).toBe(false);
+    expect(isAllowedStyleDeclaration('color', '-webkit-image-set("https://tracker.example/d" 1x)')).toBe(false);
+    expect(isAllowedStyleDeclaration('color', 'image("https://tracker.example/e")')).toBe(false);
+    expect(isAllowedStyleDeclaration('color', 'src("https://tracker.example/f")')).toBe(false);
+    expect(isAllowedStyleDeclaration('border-top-width', '1px')).toBe(true);
+    expect(isAllowedStyleDeclaration('list-style-type', 'square')).toBe(true);
+    expect(isAllowedStyleDeclaration('list-style-position', 'inside')).toBe(true);
+  });
+
   it('keeps safe MathML while removing executable markup and inline SVG', async () => {
     const body = new DOMParser().parseFromString(
       await sanitizeDocumentHtml(

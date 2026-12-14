@@ -159,6 +159,7 @@ export async function compareDocuments(
     granularity: options.granularity,
     ignoreSpaces: options.ignoreSpaces,
     ignoreFullHalfWidth: options.ignoreFullHalfWidth,
+    lineBreakLabel: semanticLabels.lineBreak,
     onRecoveredTextEdits: (distance) => {
       recoveredTextEdits += distance;
     }

@@ -61,6 +61,17 @@ describe('parseDocx', () => {
     imgElement.mockReturnValue('image-converter');
   });
 
+  it('subtracts outer MathML roots from the missing-formula count', async () => {
+    const graphics = await import('./docxGraphics');
+    vi.spyOn(graphics, 'scanDocxParts').mockResolvedValueOnce({
+      graphics: { nativeGraphics: 0, embeddedObjects: 0, formulas: 2, embeddedObjectKinds: [] },
+      revisions: { insertions: 0, deletions: 0 }
+    });
+    convertToHtml.mockResolvedValueOnce({ value: '<math><mrow><math><mi>x</mi></math></mrow></math>' });
+    const parsed = await parseDocx(new File(['docx'], 'nested-math.docx'));
+    expect(parsed.graphics.formulas).toBe(1);
+  });
+
   it('skips conversion when canceled before reading and does not report a parse failure', async () => {
     const controller = new AbortController();
     controller.abort();

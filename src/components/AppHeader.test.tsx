@@ -17,6 +17,16 @@ afterEach(() => {
 });
 
 describe('AppHeader', () => {
+  it('closes settings when swapping documents', () => {
+    const events: string[] = [];
+    const { host } = mountHeader({ canSwapDocuments: true }, events);
+    act(() => host.querySelector<HTMLButtonElement>('.settings-trigger')?.click());
+    expect(host.querySelector('.settings-popover')).not.toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>('.swap-documents-trigger')?.click());
+    expect(host.querySelector('.settings-popover')).toBeNull();
+    expect(events).toContain('swapDocuments');
+  });
+
   it('resets all settings including appearance', () => {
     const events: string[] = [];
     const { host, settingsChanges } = mountHeader({ appearanceMode: 'dark' }, events);

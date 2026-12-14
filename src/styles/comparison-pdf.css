@@ -19,11 +19,6 @@
   --ignored-bg: #f1f5f9;
   --ignored-border: #94a3b8;
   --deleted-image-opacity: 1;
-  --warning-soft: #fef3c7;
-  --warning-soft-strong: #fde68a;
-  --warning-border: #fbbf24;
-  --warning-border-strong: #d97706;
-  --warning-ink: #78350f;
   display: grid;
   grid-template-rows: 54px minmax(0, 1fr) 24px;
   gap: 12px;

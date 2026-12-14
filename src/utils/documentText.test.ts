@@ -25,8 +25,8 @@ describe('documentText utilities', () => {
     expect([...track.imageOffsets!.keys()]).toEqual([...root.querySelectorAll('img')]);
   });
 
-  it('keeps image positions in documents without text and excludes viewer placeholders', () => {
-    const root = bodyFromHtml('<span data-ddv-generated-text>Preview unavailable</span><img><br>');
+  it('keeps image positions in documents without text', () => {
+    const root = bodyFromHtml('<img><br>');
     const track = collapseWhitespace(buildTextMapping(root));
     expect(track.text).toBe('');
     expect([...track.imageOffsets!.values()]).toEqual([0]);
@@ -72,13 +72,19 @@ describe('documentText utilities', () => {
     expect(performance.now() - started).toBeLessThan(1_500);
   });
 
-  it('normalizes full-width characters, punctuation variants, and case', () => {
-    expect(normalizeText('ＡＢＣ“Test”—１２３', true, true)).toBe('abc"test"-123');
+  it('preserves spaces throughout a long paragraph and recognizes its final structural marker', () => {
+    const paragraph = 'alpha beta gamma '.repeat(5_000);
+    const track = buildTextMapping(bodyFromHtml(`<p>${paragraph}说明1.2.3. Delta</p>`));
+    expect(collapseWhitespace(track).text === `${paragraph.trimEnd()}说明1.2.3.Delta`).toBe(true);
+  });
+
+  it('normalizes full-width characters and punctuation while preserving case', () => {
+    expect(normalizeText('ＡＢＣ“Test”—１２３', true)).toBe('ABC"Test"-123');
   });
 
   it('normalizes single-quote and low-quote variants to their ASCII forms', () => {
-    expect(normalizeText('‚x‛ ‘y’ „z‟', true, false)).toBe(`'x' 'y' "z"`);
-    expect(normalizeText('‚x‛', false, false)).toBe('‚x‛');
+    expect(normalizeText('‚x‛ ‘y’ „z‟', true)).toBe(`'x' 'y' "z"`);
+    expect(normalizeText('‚x‛', false)).toBe('‚x‛');
   });
 
   it('numbers ordered list items that the converter left unmarked', () => {
@@ -90,6 +96,17 @@ describe('documentText utilities', () => {
     expect(text).toContain('2. Second');
     expect(text).toContain('9. Ninth');
     expect(text).toContain('12. Twelfth');
+  });
+
+  it('recognizes a marker inside diff markup without borrowing a nested list marker', () => {
+    const body = bodyFromHtml(
+      '<ol start="2"><li><del data-diff-id="diff-1"><span data-ddv-synthetic-list-number="true">2. </span>Gamma</del></li>' +
+        '<li>Outer<ol><li><span data-mammoth-list-number="true">1. </span>Nested</li></ol></li></ol>'
+    );
+    const first = buildTextMapping(body).text;
+    expect(buildTextMapping(body).text).toBe(first);
+    expect(first).toBe('2. Gamma\n3. Outer\n1. Nested\n');
+    expect(body.querySelectorAll('[data-ddv-synthetic-list-number]')).toHaveLength(2);
   });
 
   it('formats alphabetic and roman ordered list markers', () => {

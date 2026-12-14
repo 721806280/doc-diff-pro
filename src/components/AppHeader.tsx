@@ -171,7 +171,10 @@ export default function AppHeader({
             className={headerClass('toolbar-icon-button', 'swap-documents-trigger')}
             aria-label={i18n.header.swapDocumentsTitle}
             title={i18n.header.swapDocumentsTitle}
-            onClick={onSwapDocuments}
+            onClick={() => {
+              closeSettings(false);
+              onSwapDocuments();
+            }}
           >
             <SwapDocumentsIcon />
           </button>

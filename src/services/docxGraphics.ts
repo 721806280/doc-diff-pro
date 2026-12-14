@@ -61,6 +61,16 @@ const STORED = 0;
 const DEFLATED = 8;
 /** A size field of all ones defers to a Zip64 record this reader does not parse. */
 const ZIP64_SENTINEL = 0xffffffff;
+/** Bound both individual XML trees and the aggregate work over body parts. */
+const MAX_BODY_PART_BYTES = 16 * 1024 * 1024;
+const MAX_SCANNED_XML_BYTES = 64 * 1024 * 1024;
+/**
+ * Feed deflate input in small slices so a browser's `DecompressionStream`
+ * cannot inflate a multi-hundred-megabyte zip bomb inside a single write
+ * before the reader checks the ceiling and cancels the stream.
+ */
+const INFLATE_WRITE_CHUNK_BYTES = 4096;
+type ScanBudget = { remainingBytes: number };
 
 export function createEmptyGraphicsReport(): DocxGraphicsReport {
   return { nativeGraphics: 0, embeddedObjects: 0, formulas: 0, embeddedObjectKinds: [] };
@@ -84,6 +94,7 @@ export function graphicsReportTotal(report: DocxGraphicsReport): number {
  */
 export async function scanDocxParts(archive: ArrayBuffer): Promise<DocxScanReport> {
   const report = createEmptyScanReport();
+  const budget: ScanBudget = { remainingBytes: MAX_SCANNED_XML_BYTES };
 
   let entries: ZipEntry[];
   try {
@@ -99,7 +110,7 @@ export async function scanDocxParts(archive: ArrayBuffer): Promise<DocxScanRepor
     // one: a reader is better served by a partial report than by silence, which
     // is the whole reason this scan exists.
     try {
-      const xml = await readEntry(archive, entry);
+      const xml = await readEntry(archive, entry, budget);
       if (!xml) continue;
 
       const content = readContent(xml);
@@ -232,6 +243,7 @@ type ZipEntry = {
   name: string;
   compressionMethod: number;
   compressedSize: number;
+  uncompressedSize: number;
   localHeaderOffset: number;
 };
 
@@ -247,28 +259,37 @@ function listEntries(archive: ArrayBuffer): ZipEntry[] {
 
   const entryCount = view.getUint16(endOffset + 10, true);
   let offset = view.getUint32(endOffset + 16, true);
+  const directoryEnd = Math.min(endOffset, offset + view.getUint32(endOffset + 12, true));
   const entries: ZipEntry[] = [];
 
   for (let index = 0; index < entryCount; index++) {
-    if (offset + 46 > view.byteLength) break;
+    if (offset + 46 > directoryEnd) break;
     if (view.getUint32(offset, true) !== CENTRAL_DIRECTORY_ENTRY) break;
 
     const nameLength = view.getUint16(offset + 28, true);
     const extraLength = view.getUint16(offset + 30, true);
     const commentLength = view.getUint16(offset + 32, true);
     const compressedSize = view.getUint32(offset + 20, true);
+    const uncompressedSize = view.getUint32(offset + 24, true);
     const localHeaderOffset = view.getUint32(offset + 42, true);
+    const nextOffset = offset + 46 + nameLength + extraLength + commentLength;
+    if (nextOffset > directoryEnd) break;
 
-    if (compressedSize !== ZIP64_SENTINEL && localHeaderOffset !== ZIP64_SENTINEL) {
+    if (
+      compressedSize !== ZIP64_SENTINEL &&
+      uncompressedSize !== ZIP64_SENTINEL &&
+      localHeaderOffset !== ZIP64_SENTINEL
+    ) {
       entries.push({
         name: decodeAscii(archive, offset + 46, nameLength),
         compressionMethod: view.getUint16(offset + 10, true),
         compressedSize,
+        uncompressedSize,
         localHeaderOffset
       });
     }
 
-    offset += 46 + nameLength + extraLength + commentLength;
+    offset = nextOffset;
   }
 
   return entries;
@@ -287,19 +308,25 @@ function findEndRecord(view: DataView): number {
   return -1;
 }
 
-async function readEntry(archive: ArrayBuffer, entry: ZipEntry): Promise<string | null> {
+async function readEntry(archive: ArrayBuffer, entry: ZipEntry, budget: ScanBudget): Promise<string | null> {
+  const maxBytes = Math.min(MAX_BODY_PART_BYTES, budget.remainingBytes);
+  if (maxBytes === 0 || entry.uncompressedSize > maxBytes) return null;
   const view = new DataView(archive);
   const header = entry.localHeaderOffset;
   if (header + 30 > view.byteLength || view.getUint32(header, true) !== LOCAL_FILE_HEADER) return null;
 
   const start = header + 30 + view.getUint16(header + 26, true) + view.getUint16(header + 28, true);
-  if (start > view.byteLength) return null;
-  const bytes = new Uint8Array(archive, start, Math.min(entry.compressedSize, view.byteLength - start));
+  if (start + entry.compressedSize > view.byteLength) return null;
+  const bytes = new Uint8Array(archive, start, entry.compressedSize);
 
-  if (entry.compressionMethod === STORED) return new TextDecoder().decode(bytes);
+  if (entry.compressionMethod === STORED) {
+    if (bytes.byteLength > maxBytes) return null;
+    budget.remainingBytes -= bytes.byteLength;
+    return new TextDecoder().decode(bytes);
+  }
   if (entry.compressionMethod !== DEFLATED) return null;
 
-  return inflateRaw(bytes);
+  return inflateRaw(bytes, maxBytes, budget);
 }
 
 /**
@@ -310,33 +337,54 @@ async function readEntry(archive: ArrayBuffer, entry: ZipEntry): Promise<string 
  * this path testable only in a browser. Writing is kicked off without being
  * awaited first, because a writer does not settle until a reader drains it.
  */
-async function inflateRaw(bytes: Uint8Array<ArrayBuffer>): Promise<string | null> {
+async function inflateRaw(
+  bytes: Uint8Array<ArrayBuffer>,
+  maxBytes: number,
+  budget: ScanBudget
+): Promise<string | null> {
   if (typeof DecompressionStream !== 'function') return null;
 
   const stream = new DecompressionStream('deflate-raw');
   const writer = stream.writable.getWriter();
   const pump = (async () => {
-    await writer.write(bytes);
+    for (let offset = 0; offset < bytes.byteLength; offset += INFLATE_WRITE_CHUNK_BYTES) {
+      await writer.write(bytes.subarray(offset, offset + INFLATE_WRITE_CHUNK_BYTES));
+    }
     await writer.close();
   })();
+  // Attach a handler immediately, including while the read side is pending.
+  const settledPump = pump.catch(() => {});
 
   const reader = stream.readable.getReader();
   const decoder = new TextDecoder();
   let text = '';
+  let byteLength = 0;
 
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (value) text += decoder.decode(value, { stream: true });
+      if (value) {
+        byteLength += value.byteLength;
+        budget.remainingBytes = Math.max(0, budget.remainingBytes - value.byteLength);
+        if (byteLength > maxBytes) throw new Error('DOCX XML scan limit exceeded');
+        text += decoder.decode(value, { stream: true });
+      }
     }
     await pump;
     return text + decoder.decode();
+  } catch (error) {
+    // Cancellation releases decompressor backpressure so the writer settles
+    // when a corrupt or oversized part makes us stop draining its output.
+    await reader.cancel(error).catch(() => {});
+    throw error;
   } finally {
     // A corrupt stream can reject the read loop before `pump` is awaited; settle
     // its write side here so its rejection cannot escape as a global
     // unhandledrejection after this function has already thrown.
-    await pump.catch(() => {});
+    await settledPump;
+    reader.releaseLock();
+    writer.releaseLock();
   }
 }
 

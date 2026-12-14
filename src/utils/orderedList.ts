@@ -6,7 +6,7 @@ export function ensureOrderedListMarker(element: HTMLElement, counters: WeakMap<
 
   const value = readOrdinal(element, 'value') ?? counters.get(parent) ?? listStart(parent);
   counters.set(parent, value + (parent.hasAttribute('reversed') ? -1 : 1));
-  if (hasDirectListNumber(element)) return;
+  if (hasOwnListNumber(element)) return;
 
   const marker = element.ownerDocument.createElement('span');
   marker.className = 'mammoth-list-number';
@@ -16,12 +16,12 @@ export function ensureOrderedListMarker(element: HTMLElement, counters: WeakMap<
   element.insertBefore(marker, element.firstChild);
 }
 
-function hasDirectListNumber(element: HTMLElement): boolean {
-  return Array.from(element.children).some(
-    (child) =>
-      child instanceof HTMLElement &&
-      (child.dataset.mammothListNumber === 'true' || child.dataset.ddvSyntheticListNumber === 'true')
-  );
+function hasOwnListNumber(element: HTMLElement): boolean {
+  // Diff merging can move the marker inside an ins/del. A nested item's
+  // marker still belongs to that item and must not suppress the outer one.
+  return Array.from(
+    element.querySelectorAll('[data-mammoth-list-number="true"], [data-ddv-synthetic-list-number="true"]')
+  ).some((marker) => marker.closest('li') === element);
 }
 
 function readOrdinal(element: HTMLElement, attribute: 'start' | 'value'): number | undefined {

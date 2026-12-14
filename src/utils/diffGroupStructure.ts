@@ -66,6 +66,7 @@ export type DiffGroupRefinementOptions = {
   granularity: DiffGranularity;
   ignoreSpaces: boolean;
   ignoreFullHalfWidth: boolean;
+  lineBreakLabel?: string;
   /** Text edits recovered after row flattening hid changed cell contents. */
   onRecoveredTextEdits?: (distance: number) => void;
 };
@@ -560,8 +561,8 @@ function remarkCellDifference(
   const diffs = createCellRepairDiff(originalTrack, revisedTrack, options.granularity);
   assignRepairGroupIds(diffs, id, nextRepairGroupId);
 
-  applyDiffMarkup(originalCell, originalTrack.mapping, diffs, DIFF_DELETE, 'del');
-  applyDiffMarkup(revisedCell, revisedTrack.mapping, diffs, DIFF_INSERT, 'ins');
+  applyDiffMarkup(originalCell, originalTrack.mapping, diffs, DIFF_DELETE, 'del', options.lineBreakLabel);
+  applyDiffMarkup(revisedCell, revisedTrack.mapping, diffs, DIFF_INSERT, 'ins', options.lineBreakLabel);
   return estimateEditDistance(diffs);
 }
 

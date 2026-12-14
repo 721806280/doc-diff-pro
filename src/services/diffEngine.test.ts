@@ -6,6 +6,7 @@ import {
   type CompareOptions
 } from './diffEngine';
 import type { LayoutNoiseHints } from '@/utils/layoutNoise';
+import { DEFAULT_SEMANTIC_LABELS } from '@/utils/semanticDiff';
 
 const DEFAULT_OPTIONS: CompareOptions = {
   granularity: 'char',
@@ -16,6 +17,28 @@ const DEFAULT_OPTIONS: CompareOptions = {
 };
 
 describe('compareDocuments', () => {
+  it.each([true, false])(
+    'retains one list marker per repaired table item with ignoreSpaces=%s',
+    async (ignoreSpaces) => {
+      const cell = (start: number, text: string) =>
+        `<table><tr><td>条款</td><td><ol start="${start}"><li>${text}</li></ol></td></tr></table>`;
+      const result = await compareDocuments(cell(1, 'Alpha'), cell(2, 'Gamma'), {
+        ...DEFAULT_OPTIONS,
+        granularity: 'word',
+        ignoreSpaces
+      });
+      const original = new DOMParser().parseFromString(result.originalHtml, 'text/html').body;
+      const revised = new DOMParser().parseFromString(result.revisedHtml, 'text/html').body;
+      expect(original.querySelector('li')?.textContent).toBe('1. Alpha');
+      expect(revised.querySelector('li')?.textContent).toBe('2. Gamma');
+      for (const root of [original, revised]) {
+        expect(root.querySelectorAll('[data-ddv-synthetic-list-number]')).toHaveLength(1);
+        expect(root.querySelector('del del, ins ins')).toBeNull();
+      }
+      expect(result.summary).toMatchObject({ total: 2, modified: 2 });
+    }
+  );
+
   it('detects a list start changing from zero to one with identical item text', async () => {
     const result = await compareDocuments(
       '<ol start="0"><li>付款条款</li></ol>',
@@ -99,10 +122,15 @@ describe('compareDocuments', () => {
       (html: string) => `<p>${html}</p>`,
       (html: string) => `<table><tr><td>${html}</td></tr></table>`
     ]) {
-      const result = await compareDocuments(wrap('A<br>B'), wrap('AB'), { ...DEFAULT_OPTIONS, ignoreSpaces });
+      const result = await compareDocuments(wrap('A<br>B'), wrap('AB'), {
+        ...DEFAULT_OPTIONS,
+        ignoreSpaces,
+        semanticLabels: { ...DEFAULT_SEMANTIC_LABELS, lineBreak: '换行' }
+      });
       const original = new DOMParser().parseFromString(result.originalHtml, 'text/html').body;
       expect(result.summary).toMatchObject({ total: 1, deleted: 1 });
       expect(original.querySelectorAll('del[data-diff-line-break] > br')).toHaveLength(1);
+      expect(original.querySelector('[data-diff-line-break]')?.getAttribute('aria-label')).toBe('换行');
       expect(original.textContent).toBe('AB');
       expect(result.summary.similarity).toBeCloseTo(ignoreSpaces ? 2 / 3 : 3 / 4);
     }

@@ -77,7 +77,7 @@ const CELL_SEPARATOR = '\u0000';
  * bogus table-structure hint. See App.tsx table hint resolution callers.
  */
 function structureNormalize(text: string): string {
-  return normalizeText(text, true, false)
+  return normalizeText(text, true)
     .replace(/[\u200b\u200c\u200d\ufeff]/g, '')
     .replace(/\r\n?/g, '\n')
     .replace(/\s+/g, '');

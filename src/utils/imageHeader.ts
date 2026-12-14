@@ -137,10 +137,9 @@ function readJpegHeader(bytes: Uint8Array): ImageHeader | null {
 
   while (offset + 1 < limit) {
     if (bytes[offset] !== 0xff) {
-      // Fill bytes between segments are legal; anything else means the chain is
-      // broken and every offset past here is a guess.
-      offset++;
-      continue;
+      // Only 0xFF fill bytes are legal between segments. Do not hunt through
+      // arbitrary data for a byte sequence that happens to look like SOFn.
+      return null;
     }
 
     const marker = bytes[offset + 1] ?? 0;
@@ -150,23 +149,27 @@ function readJpegHeader(bytes: Uint8Array): ImageHeader | null {
       offset += 1;
       continue;
     }
+    // Frame dimensions must precede the scan. A stray SOI, EOI, or stuffed
+    // entropy byte likewise leaves no valid frame header for this reader to find.
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0xda || marker === 0x00) return null;
     // Standalone markers carry no length or payload to skip over.
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
       offset += 2;
       continue;
     }
 
-    if (isJpegFrameMarker(marker)) {
-      // Segment layout: length (2), sample precision (1), height (2), width (2).
-      if (offset + 8 >= bytes.length) return null;
-      return header('jpeg', readUint16BE(bytes, offset + 7), readUint16BE(bytes, offset + 5));
-    }
-
-    if (offset + 3 >= bytes.length) return null;
+    if (offset + 3 >= limit) return null;
     const segmentLength = readUint16BE(bytes, offset + 2);
     // A segment's length field counts itself, so anything under two bytes would
     // leave the offset standing still.
     if (segmentLength < 2) return null;
+
+    if (isJpegFrameMarker(marker)) {
+      // Segment layout: length (2), sample precision (1), height (2), width (2).
+      if (segmentLength < 8 || offset + 8 >= limit) return null;
+      return header('jpeg', readUint16BE(bytes, offset + 7), readUint16BE(bytes, offset + 5));
+    }
+
     offset += 2 + segmentLength;
   }
 

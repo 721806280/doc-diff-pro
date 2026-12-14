@@ -4,6 +4,7 @@ import type { ImageSourceEntry } from '@/services/imageFingerprint';
 import { extractLayoutNoise, type LayoutNoiseData } from '@/utils/layoutNoise';
 import type { ImageDescriptorTable } from '@/utils/imageDescriptor';
 import { IMAGE_ID_ATTRIBUTE } from '@/utils/textDiffCore';
+import { collectTopLevelMath } from '@/utils/mathElements';
 import {
   createImageResourceBudget,
   IMAGE_RESOURCE_LIMIT_ATTRIBUTE,
@@ -103,7 +104,7 @@ export async function parseDocx(file: File, options: ParseDocxOptions = {}): Pro
     // end: the markup is large enough that each extra round trip shows up.
     const body = await sanitizeDocumentBody(html);
     throwIfAborted(options.signal);
-    const renderedFormulas = body.querySelectorAll('math').length;
+    const renderedFormulas = collectTopLevelMath(body).length;
     const layoutNoise = extractLayoutNoise(body);
     const images = collectInlineImages(body);
     const scan = await scanParts(arrayBuffer);

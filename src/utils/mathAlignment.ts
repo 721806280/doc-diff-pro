@@ -1,4 +1,5 @@
 import { alignSequences } from './tableAlignment';
+import { collectTopLevelMath } from './mathElements';
 
 type Equation = { element: Element; signature: string };
 type MathSignature = string | [string, Array<[string, string]>, MathSignature[]];
@@ -41,9 +42,7 @@ export function markMathDifferences(originalRoot: HTMLElement, revisedRoot: HTML
 }
 
 function collectEquations(root: HTMLElement): Equation[] {
-  return Array.from(root.querySelectorAll('math'))
-    .filter((element) => !element.parentElement?.closest('math'))
-    .map((element) => ({ element, signature: JSON.stringify(mathSignature(element)) }));
+  return collectTopLevelMath(root).map((element) => ({ element, signature: JSON.stringify(mathSignature(element)) }));
 }
 
 function mathSignature(node: Node): MathSignature {

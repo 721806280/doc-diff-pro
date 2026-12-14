@@ -1,5 +1,5 @@
-import { GENERATED_DOCUMENT_TEXT_ATTRIBUTE } from './textDiffCore';
 import { ensureOrderedListMarker } from './orderedList';
+import { StructuralMarkerTracker } from './structuralMarker';
 
 /**
  * Where each character of the extracted text came from.
@@ -118,21 +118,6 @@ const BOUNDARY_OPAQUE_TAGS = new Set(['TD', 'TH']);
  */
 const LIST_ITEM_TAG = 'LI';
 const INLINE_WHITESPACE_PATTERN = /[ \t\v\f\r\u00a0\u1680\u180e\u2000-\u200a\u202f\u205f\u3000]/;
-const CJK_NUMBER_PATTERN = '零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟萬';
-
-// Converted documents may merge list items into one paragraph, so structural markers
-// match both standalone prefixes ("1.2.3.") and suffixes inside merged text.
-const STRUCTURAL_LINE_PREFIX_SOURCE =
-  `[0-9０-９]+(?:[.．、][0-9０-９]+)*[.．、]?` +
-  `|[${CJK_NUMBER_PATTERN}]+[.．、]` +
-  `|[（(][0-9０-９${CJK_NUMBER_PATTERN}]+[)）]` +
-  `|[（(][A-Za-zＡ-Ｚａ-ｚIVXLCDMivxlcdm]+[)）]` +
-  `|[A-Za-zＡ-Ｚａ-ｚ][.．、)]` +
-  `|[IVXLCDMivxlcdm]+[.．、)]`;
-const STRUCTURAL_LINE_PREFIX_PATTERN = new RegExp(`^(?:${STRUCTURAL_LINE_PREFIX_SOURCE})$`);
-const STRUCTURAL_LINE_SUFFIX_PATTERN = new RegExp(
-  `(?:^|[^0-9０-９A-Za-zＡ-Ｚａ-ｚ])(?:${STRUCTURAL_LINE_PREFIX_SOURCE})$`
-);
 const CJK_OR_FULLWIDTH_PUNCT_PATTERN = /[\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/;
 const CJK_PATTERN = /[\u3400-\u9fff\uf900-\ufaff]/;
 const DIGIT_PATTERN = /[0-9０-９]/;
@@ -218,7 +203,6 @@ export function buildTextMapping(rootDom: HTMLElement): TextMapping {
     if (node.nodeType !== Node.ELEMENT_NODE) return;
 
     const element = node as HTMLElement;
-    if (element.hasAttribute(GENERATED_DOCUMENT_TEXT_ATTRIBUTE)) return;
     // Equations are compared as complete structures; HTML markers inside
     // MathML would break its layout and miss changes such as superscripts.
     if (element.namespaceURI === 'http://www.w3.org/1998/Math/MathML') return;
@@ -331,7 +315,7 @@ export function collapseWhitespace({
     if (offset > 0 && boundaries.at(-1) !== offset) boundaries.push(offset);
   };
   let lastChar = '';
-  let currentLine = '';
+  const structuralMarker = new StructuralMarkerTracker();
   let whitespaceRunEnd = 0;
   let followsStructuralMarker = false;
   let dropBetween = false;
@@ -342,7 +326,8 @@ export function collapseWhitespace({
     resultTextChunks.push(ch);
     appendMapping(resultMapping, mapping.nodeIds[sourceIndex] ?? NO_TEXT_NODE, mapping.offsets[sourceIndex] ?? 0);
     lastChar = ch;
-    currentLine = resetLine ? '' : currentLine + ch;
+    if (resetLine) structuralMarker.reset();
+    else structuralMarker.append(ch);
   };
 
   for (let index = 0; index < text.length; index++) {
@@ -353,14 +338,14 @@ export function collapseWhitespace({
       if (index >= whitespaceRunEnd) {
         whitespaceRunEnd = index + 1;
         while (isTextWhitespace(text[whitespaceRunEnd])) whitespaceRunEnd++;
-        followsStructuralMarker = isStructuralMarkerBeforeWhitespace(currentLine);
+        followsStructuralMarker = structuralMarker.endsWithMarker();
         // The surrounding tokens stay fixed throughout this run. Looking ahead
         // and reading those tokens for every space makes long runs quadratic.
         dropBetween = shouldDropWhitespaceBetween(resultTextChunks, text, index, lastChar, text[whitespaceRunEnd]);
       }
       if (followsStructuralMarker || lastChar === ' ' || lastChar === '' || dropBetween) {
         if (ch === '\n') {
-          currentLine = '';
+          structuralMarker.reset();
           followsStructuralMarker = false;
         }
         markBoundaryAfter(index);
@@ -403,13 +388,12 @@ export function prepareTextTrack(
     ...track,
     // Every substitution normalization makes is one character for one, so the
     // block boundaries recorded above still point where they did.
-    text: normalizeText(track.text, options.ignoreFullHalfWidth, false)
+    text: normalizeText(track.text, options.ignoreFullHalfWidth)
   };
 }
 
-export function normalizeText(text: string, ignoreFullHalf: boolean, ignoreCase: boolean): string {
-  const normalizedCase = ignoreCase ? text.toLowerCase() : text;
-  if (!ignoreFullHalf) return normalizedCase;
+export function normalizeText(text: string, ignoreFullHalf: boolean): string {
+  if (!ignoreFullHalf) return text;
 
   // Copied in runs rather than character by character: most documents replace
   // a handful of wide forms and leave the rest untouched, so this allocates a
@@ -417,15 +401,15 @@ export function normalizeText(text: string, ignoreFullHalf: boolean, ignoreCase:
   let result = '';
   let runStart = 0;
 
-  for (let index = 0; index < normalizedCase.length; index++) {
-    const replacement = narrowVariantOf(normalizedCase, index);
+  for (let index = 0; index < text.length; index++) {
+    const replacement = narrowVariantOf(text, index);
     if (replacement === null) continue;
 
-    result += normalizedCase.slice(runStart, index) + replacement;
+    result += text.slice(runStart, index) + replacement;
     runStart = index + 1;
   }
 
-  return result + normalizedCase.slice(runStart);
+  return result + text.slice(runStart);
 }
 
 /** The half-width form of the character at `index`, or null if it already is one. */
@@ -550,14 +534,6 @@ function isMixedCjkWordBoundary(previous: string, next: string): boolean {
     JOINABLE_TEXT_PATTERN.test(next) &&
     (CJK_PATTERN.test(previous) || CJK_PATTERN.test(next))
   );
-}
-
-function isStructuralLinePrefix(lineText: string): boolean {
-  return STRUCTURAL_LINE_PREFIX_PATTERN.test(lineText);
-}
-
-function isStructuralMarkerBeforeWhitespace(lineText: string): boolean {
-  return isStructuralLinePrefix(lineText) || STRUCTURAL_LINE_SUFFIX_PATTERN.test(lineText);
 }
 
 function normalizeCharForWhitespaceBoundary(ch: string | undefined): string {

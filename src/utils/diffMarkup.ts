@@ -208,15 +208,15 @@ function mergeNearbyDiffFragments(domElement: HTMLElement, wrapperTag: WrapperTa
   let candidate: HTMLElement | null = null;
 
   for (const fragment of fragments) {
-    if (!fragment.isConnected) continue;
-    if (candidate && !candidate.isConnected) candidate = null;
+    if (!domElement.contains(fragment)) continue;
+    if (candidate && !domElement.contains(candidate)) candidate = null;
 
     if (!candidate || !canMergeDiffFragments(domElement, candidate, fragment)) {
       candidate = fragment;
       continue;
     }
 
-    candidate = mergeDiffFragments(candidate, fragment, wrapperTag) ?? fragment;
+    candidate = mergeDiffFragments(domElement, candidate, fragment, wrapperTag) ?? fragment;
   }
 }
 
@@ -299,7 +299,12 @@ function compactBridgeText(text: string): string {
   return text.replace(/\s+/g, '');
 }
 
-function mergeDiffFragments(current: HTMLElement, next: HTMLElement, wrapperTag: WrapperTag): HTMLElement | null {
+function mergeDiffFragments(
+  root: HTMLElement,
+  current: HTMLElement,
+  next: HTMLElement,
+  wrapperTag: WrapperTag
+): HTMLElement | null {
   const groupId = current.dataset.diffId;
   if (!groupId) return null;
 
@@ -314,9 +319,8 @@ function mergeDiffFragments(current: HTMLElement, next: HTMLElement, wrapperTag:
   mergedWrapper.appendChild(range.extractContents());
   unwrapNestedDiffFragments(mergedWrapper, wrapperTag, groupId);
   range.insertNode(mergedWrapper);
-  range.detach();
   mergedWrapper.normalize();
-  removeEmptyElements(cleanupAncestors);
+  removeEmptyElements(root, cleanupAncestors);
   return mergedWrapper;
 }
 
@@ -352,15 +356,15 @@ function collectInlineAncestors(element: HTMLElement): HTMLElement[] {
   return ancestors;
 }
 
-function removeEmptyElements(elements: HTMLElement[]): void {
+function removeEmptyElements(root: HTMLElement, elements: HTMLElement[]): void {
   Array.from(new Set(elements)).forEach((element) => {
-    if (element.isConnected && isEmptyElement(element)) element.remove();
+    if (root.contains(element) && isEmptyElement(element)) element.remove();
   });
 }
 
 function isEmptyElement(element: HTMLElement): boolean {
   return (
     (element.textContent ?? '').trim().length === 0 &&
-    element.querySelector('img, br, input, textarea, select, canvas, svg, video, audio') === null
+    element.querySelector('img, br, math, canvas, svg, video, audio') === null
   );
 }

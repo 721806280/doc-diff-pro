@@ -37,8 +37,6 @@ export const IMAGE_SIMILARITY_ATTRIBUTE = 'data-ddv-image-similarity';
 export const SEMANTIC_DIFF_ATTRIBUTE = 'data-diff-semantic';
 /** A real inline break, whose visible marker is excluded from text extraction. */
 export const LINE_BREAK_DIFF_ATTRIBUTE = 'data-diff-line-break';
-/** UI placeholders never contribute characters to the comparison input. */
-export const GENERATED_DOCUMENT_TEXT_ATTRIBUTE = 'data-ddv-generated-text';
 
 export function createEmptyImageComparisonSummary(): ImageComparisonSummary {
   return { paired: 0, revised: 0, moved: 0, inserted: 0, deleted: 0, cosmetic: 0 };

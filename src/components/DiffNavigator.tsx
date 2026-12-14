@@ -219,6 +219,7 @@ export default memo(function DiffNavigator({
             </div>
             <div className={navClass('nav-triggers')}>
               <button
+                type="button"
                 className={navClass('btn-action-nav', 'btn-action-nav--previous')}
                 title={i18n.diffNavigator.shortcutTitle(i18n.diffNavigator.previous, `${navigationModifier} + ↑`)}
                 aria-keyshortcuts="Alt+ArrowUp"
@@ -233,6 +234,7 @@ export default memo(function DiffNavigator({
                 <span className={navClass('btn-action-nav__label')}>{i18n.diffNavigator.previous}</span>
               </button>
               <button
+                type="button"
                 className={navClass('btn-action-nav', 'btn-action-nav--next')}
                 title={i18n.diffNavigator.shortcutTitle(i18n.diffNavigator.next, `${navigationModifier} + ↓`)}
                 aria-keyshortcuts="Alt+ArrowDown"

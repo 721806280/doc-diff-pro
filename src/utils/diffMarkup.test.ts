@@ -14,6 +14,21 @@ function diff(operation: -1 | 0 | 1, text: string, groupId?: string): DiffTuple 
 }
 
 describe('applyDiffMarkup', () => {
+  it('merges and removes empty inline ancestors within a detached root', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p><span>ab</span><em>cd</em></p>';
+    applyDiffMarkup(root, buildTextMapping(root).mapping, [diff(-1, 'abcd', 'diff-1'), diff(0, '\n')], -1, 'del');
+    expect(root.innerHTML).toBe('<p><del data-diff-id="diff-1"><span>ab</span><em>cd</em></del></p>');
+  });
+
+  it('preserves an inline ancestor that still holds a textless MathML element after merging', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p><span><math><mspace width="1em"></mspace></math>ab</span><em>cd</em></p>';
+    applyDiffMarkup(root, buildTextMapping(root).mapping, [diff(-1, 'abcd', 'diff-1'), diff(0, '\n')], -1, 'del');
+    expect(root.querySelector('math mspace')).not.toBeNull();
+    expect(root.querySelector('del')?.textContent).toBe('abcd');
+  });
+
   it('merges one diff group across inline text-node boundaries', () => {
     const dom = bodyFromHtml('<p>hello <strong>world</strong></p>');
     const mapping = buildTextMapping(dom).mapping;

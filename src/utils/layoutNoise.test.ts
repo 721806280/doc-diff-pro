@@ -6,6 +6,14 @@ function bodyFromHtml(html: string): HTMLElement {
 }
 
 describe('layoutNoise', () => {
+  it('filters a detached root using containment and preserves body content', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p>正文</p><p>Page 1 of 5</p>';
+    const result = removeLayoutNoise(root, { enabled: true, hints: { exact: [], fragments: [] } });
+    expect(result.filteredCount).toBe(1);
+    expect(root.innerHTML).toBe('<p>正文</p>');
+  });
+
   it('keeps body text whose joining characters differ from a header hint', () => {
     const body = bodyFromHtml('<p>می\u200cروم</p>');
     const result = removeLayoutNoise(body, { enabled: true, hints: { exact: ['میروم'], fragments: [] } });

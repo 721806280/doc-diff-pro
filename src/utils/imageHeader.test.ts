@@ -129,6 +129,23 @@ function bmp(width: number, height: number, dibHeaderSize = 40): Uint8Array {
 }
 
 describe('readImageHeader', () => {
+  it.each([
+    [0xff, 0xd8, 0x00, 0x02],
+    [0xff, 0xd9],
+    [0xff, 0xda, 0x00, 0x02],
+    [0xff, 0x00, 0x00, 0x02],
+    [0x12, 0x34]
+  ])('rejects a JPEG frame found after a terminated or broken segment chain: %s', (...prefix) => {
+    const bytes = new Uint8Array([0xff, 0xd8, ...prefix, ...jpeg(640, 480).slice(10)]);
+    expect(readImageHeader(bytes)).toBeNull();
+  });
+
+  it('rejects a short JPEG frame length even when dimension bytes follow', () => {
+    const bytes = jpeg(640, 480);
+    bytes[13] = 2;
+    expect(readImageHeader(bytes)).toBeNull();
+  });
+
   it('reads PNG dimensions from the IHDR chunk', () => {
     expect(readImageHeader(png(1024, 768))).toEqual({ format: 'png', width: 1024, height: 768 });
   });

@@ -11,6 +11,7 @@ const FORBIDDEN_TAGS = [
   'option',
   'script',
   'select',
+  'style',
   'textarea'
 ];
 
@@ -58,14 +59,17 @@ const ALLOWED_STYLE_PROPERTIES = new Set([
   'height',
   'letter-spacing',
   'line-height',
+  'list-style-position',
+  'list-style-type',
   'overflow-wrap',
   'vertical-align',
   'white-space',
   'width',
   'word-break'
 ]);
-const ALLOWED_STYLE_PREFIXES = ['border', 'font', 'list-style', 'margin', 'padding', 'text'];
-const UNSAFE_STYLE_VALUE_PATTERN = /url\(|expression\(|javascript:|@import/i;
+const ALLOWED_STYLE_PREFIXES = ['border', 'font', 'margin', 'padding', 'text'];
+const UNSAFE_STYLE_VALUE_PATTERN =
+  /(?:url|(?:-webkit-)?image-set|image|cross-fade|src|expression)\s*\(|javascript:|@import/i;
 
 type DOMPurifyModule = typeof import('dompurify');
 type DOMPurifyInstance = ReturnType<DOMPurifyModule['default']>;
@@ -138,11 +142,13 @@ function filterInlineStyles(root: HTMLElement): void {
   });
 }
 
-function isAllowedStyleDeclaration(property: string, value: string): boolean {
+/** Exported for direct testing of CSS Images 4 values jsdom's CSSOM drops. */
+export function isAllowedStyleDeclaration(property: string, value: string): boolean {
+  if (property.startsWith('border-image')) return false;
   if (UNSAFE_STYLE_VALUE_PATTERN.test(value)) return false;
   if (ALLOWED_STYLE_PROPERTIES.has(property)) return true;
 
-  return ALLOWED_STYLE_PREFIXES.some((prefix) => property.startsWith(prefix));
+  return ALLOWED_STYLE_PREFIXES.some((prefix) => property === prefix || property.startsWith(`${prefix}-`));
 }
 
 function getPurifier(): Promise<DOMPurifyInstance> {

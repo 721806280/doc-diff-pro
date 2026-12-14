@@ -553,13 +553,17 @@ export default function App() {
       {cancelled && ready && (
         <div className="app-task-banner" role="status">
           <span>{hasComparisonResult ? i18n.app.cancelledWithResult : i18n.app.comparisonCancelled}</span>
-          <button onClick={() => void runCompare(documents, true)}>{i18n.app.retryCompare}</button>
+          <button type="button" onClick={() => void runCompare(documents, true)}>
+            {i18n.app.retryCompare}
+          </button>
         </div>
       )}
       {error && (
         <div className="app-error-banner" role="alert">
           <span>{error}</span>
-          <button onClick={() => void runCompare(documents, true)}>{i18n.app.retryCompare}</button>
+          <button type="button" onClick={() => void runCompare(documents, true)}>
+            {i18n.app.retryCompare}
+          </button>
         </div>
       )}
 

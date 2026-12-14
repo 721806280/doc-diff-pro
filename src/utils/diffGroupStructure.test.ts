@@ -8,6 +8,21 @@ function bodyFromHtml(html: string): HTMLElement {
 }
 
 describe('diffGroupStructure', () => {
+  it.each(['换行', 'Saut de ligne'])('uses the localized break label during cell repair: %s', (lineBreakLabel) => {
+    const original = bodyFromHtml('<table><tr><td>条款</td><td>A<br>B</td></tr></table>');
+    const revised = bodyFromHtml('<table><tr><td>条款</td><td>AB</td></tr></table>');
+    refineDiffGroups(original, revised, {
+      granularity: 'char',
+      ignoreSpaces: false,
+      ignoreFullHalfWidth: false,
+      lineBreakLabel
+    });
+    const marker = original.querySelector<HTMLElement>('[data-diff-line-break]');
+    expect(marker?.getAttribute('data-diff-semantic')).toBe(lineBreakLabel);
+    expect(marker?.getAttribute('aria-label')).toBe(lineBreakLabel);
+    expect(marker?.title).toBe(lineBreakLabel);
+  });
+
   it('splits one text group at the table/body boundary', () => {
     const original = bodyFromHtml(
       '<table><tr><td><del data-diff-id="diff-1">旧表</del></td></tr></table><p><del data-diff-id="diff-1">旧文</del></p>'
