@@ -16,7 +16,10 @@ describe('sanitizeDocumentHtml', () => {
     expect(sanitized).not.toContain('.app-header');
     expect(sanitized).not.toContain('.math-hide');
     expect(sanitized).not.toContain('tracker.example');
-    expect(style.getPropertyValue('border')).toBe('1px solid red');
+    expect(style.getPropertyValue('border-top')).toBe('1px solid red');
+    expect(style.getPropertyValue('border-right')).toBe('1px solid red');
+    expect(style.getPropertyValue('border-bottom')).toBe('1px solid red');
+    expect(style.getPropertyValue('border-left')).toBe('1px solid red');
     expect(style.getPropertyValue('border-image-outset')).toBe('');
     expect(style.getPropertyValue('border-image-source')).toBe('');
     expect(style.getPropertyValue('list-style-image')).toBe('');
