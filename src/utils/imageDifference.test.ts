@@ -50,18 +50,29 @@ class FakeImage {
 
 function createContext() {
   return {
+    beginPath: vi.fn(),
     clearRect: vi.fn(),
+    closePath: vi.fn(),
     createImageData: vi.fn((width: number, height: number) => ({
       width,
       height,
       data: new Uint8ClampedArray(width * height * 4)
     })),
     drawImage: vi.fn(),
+    fill: vi.fn(),
     fillRect: vi.fn(),
     filter: '',
     fillStyle: '',
     getImageData: vi.fn(),
-    putImageData: vi.fn()
+    lineTo: vi.fn(),
+    lineWidth: 1,
+    moveTo: vi.fn(),
+    putImageData: vi.fn(),
+    quadraticCurveTo: vi.fn(),
+    restore: vi.fn(),
+    save: vi.fn(),
+    stroke: vi.fn(),
+    strokeStyle: ''
   };
 }
 
@@ -145,14 +156,146 @@ describe('renderImageDifference', () => {
     expect(maskContext.putImageData).toHaveBeenCalledTimes(1);
     const maskData = maskContext.putImageData.mock.calls[0]![0].data;
     expect(maskData[0]).toBeGreaterThan(240);
-    expect(maskData[1]).toBeLessThan(210);
-    expect(maskData[2]).toBeLessThan(210);
-    expect(maskData[3]).toBe(40);
+    expect(maskData[1]).toBeLessThan(100);
+    expect(maskData[2]).toBeLessThan(120);
+    expect(maskData[3]).toBeGreaterThan(80);
     expect(targetContext.fillRect).toHaveBeenCalledWith(0, 0, 1, 1);
     expect(targetContext.drawImage.mock.calls[0]![0]).toBeInstanceOf(FakeImage);
     expect(targetContext.drawImage).toHaveBeenNthCalledWith(2, mask, 0, 0, 1, 1);
-    expect(targetContext.filter).toBe('none');
     expect(rendered).toEqual({ status: 'ready' });
+  });
+
+  it('mutes unchanged context, highlights region halos, and separates removed vs revised edits', async () => {
+    const width = 24;
+    const height = 24;
+    const fillSolid = (r: number, g: number, b: number) => {
+      const data = new Uint8ClampedArray(width * height * 4);
+      for (let i = 0; i < data.length; i += 4) {
+        data[i] = r;
+        data[i + 1] = g;
+        data[i + 2] = b;
+        data[i + 3] = 255;
+      }
+      return data;
+    };
+    const setPixel = (data: Uint8ClampedArray, x: number, y: number, r: number, g: number, b: number) => {
+      const i = (y * width + x) * 4;
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+      data[i + 3] = 255;
+    };
+
+    // Unchanged colored background at corner (0,0) should become neutral muted gray.
+    const leftData = fillSolid(255, 255, 255);
+    const rightData = fillSolid(255, 255, 255);
+    setPixel(leftData, 0, 0, 40, 80, 200);
+    setPixel(rightData, 0, 0, 40, 80, 200);
+    // Added dark pixel at (10,10) and overlapping dark stroke at (11,10).
+    setPixel(leftData, 11, 10, 20, 20, 20);
+    setPixel(rightData, 10, 10, 20, 20, 20);
+    setPixel(rightData, 11, 10, 20, 20, 20);
+    // Removed dark ink at (18,18): translucent coral-rose fill.
+    setPixel(leftData, 18, 18, 20, 20, 20);
+
+    const makeCanvas = (data: Uint8ClampedArray) => {
+      const context = createContext();
+      context.getImageData.mockReturnValue({ width, height, data });
+      return createCanvas(context);
+    };
+    const left = makeCanvas(leftData);
+    const right = makeCanvas(rightData);
+    const maskContext = createContext();
+    const mask = createCanvas(maskContext);
+    const targetContext = createContext();
+    const target = createCanvas(targetContext);
+    const canvases = [left, right, mask];
+    vi.spyOn(document, 'createElement').mockImplementation(() => canvases.shift() as unknown as HTMLElement);
+
+    const rendered = await renderImageDifference(
+      `left:${width}x${height}`,
+      `right:${width}x${height}`,
+      { width, height },
+      target as unknown as HTMLCanvasElement
+    );
+
+    expect(rendered).toEqual({ status: 'ready' });
+    const maskData = maskContext.putImageData.mock.calls[0]![0].data as Uint8ClampedArray;
+    const at = (x: number, y: number) => {
+      const i = (y * width + x) * 4;
+      return [maskData[i]!, maskData[i + 1]!, maskData[i + 2]!, maskData[i + 3]!] as const;
+    };
+    // Far unchanged colored pixel muted to neutral light gray.
+    const corner = at(0, 0);
+    expect(corner[0]).toBe(corner[1]);
+    expect(corner[1]).toBe(corner[2]);
+    expect(corner[0]).toBeGreaterThan(180);
+    expect(corner[3]).toBe(255);
+    // Added dark pixel lets crisp revised image show through directly.
+    expect(at(10, 10)[3]).toBe(0);
+    // Removed pixel gets coral-rose highlight fill.
+    const removed = at(18, 18);
+    expect(removed[0]).toBeGreaterThan(removed[1] + 100);
+    expect(removed[3]).toBeGreaterThan(40);
+    // Compact changed clusters are framed with vector rounded rectangles.
+    expect(targetContext.fill).toHaveBeenCalled();
+    expect(targetContext.stroke).toHaveBeenCalled();
+  });
+
+  it('falls back to a smooth contour halo for sparse diagonal spans instead of boxing the whole image', async () => {
+    const width = 40;
+    const height = 40;
+    const leftData = new Uint8ClampedArray(width * height * 4).fill(255);
+    const rightData = new Uint8ClampedArray(width * height * 4).fill(255);
+    // A thin diagonal stroke spans almost the whole image with low bounding-box fill ratio.
+    for (let p = 2; p < 38; p++) {
+      const i = (p * width + p) * 4;
+      rightData[i] = 20;
+      rightData[i + 1] = 20;
+      rightData[i + 2] = 20;
+    }
+    const makeCanvas = (data: Uint8ClampedArray) => {
+      const context = createContext();
+      context.getImageData.mockReturnValue({ width, height, data });
+      return createCanvas(context);
+    };
+    const maskContext = createContext();
+    const targetContext = createContext();
+    const canvases = [makeCanvas(leftData), makeCanvas(rightData), createCanvas(maskContext)];
+    vi.spyOn(document, 'createElement').mockImplementation(() => canvases.shift() as unknown as HTMLElement);
+
+    await expect(
+      renderImageDifference(
+        `left:${width}x${height}`,
+        `right:${width}x${height}`,
+        { width, height },
+        createCanvas(targetContext) as unknown as HTMLCanvasElement
+      )
+    ).resolves.toEqual({ status: 'ready' });
+    // Sparse diagonal uses contour halo rather than a giant full-canvas box.
+    expect(targetContext.stroke).not.toHaveBeenCalled();
+    const maskData = maskContext.putImageData.mock.calls[0]![0].data as Uint8ClampedArray;
+    const nearDiagonal = (10 * width + 12) * 4;
+    expect(maskData[nearDiagonal]!).toBeGreaterThan(maskData[nearDiagonal + 1]!);
+  });
+
+  it('skips drawing the mask when images have no visible differences', async () => {
+    const left = createReadCanvas([120, 120, 120, 255]);
+    const right = createReadCanvas([120, 120, 120, 255]);
+    const mask = createCanvas(createContext());
+    const targetContext = createContext();
+    const canvases = [left, right, mask];
+    vi.spyOn(document, 'createElement').mockImplementation(() => canvases.shift() as unknown as HTMLElement);
+
+    await expect(
+      renderImageDifference(
+        'left',
+        'right',
+        { width: 1, height: 1 },
+        createCanvas(targetContext) as unknown as HTMLCanvasElement
+      )
+    ).resolves.toEqual({ status: 'ready' });
+    expect(targetContext.drawImage).toHaveBeenCalledTimes(1);
   });
 
   it('preserves crop coordinates instead of stretching unchanged content', async () => {

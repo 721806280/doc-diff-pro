@@ -74,6 +74,8 @@ export default function ImagePreviewModal({
   const [selectedSide, setActive] = useState(preview.side);
   const [linked, setLinked] = useState(true);
   const [differenceMode, setDifferenceMode] = useState(false);
+  const [differenceLayer, setDifferenceLayer] = useState<'diff' | 'A' | 'B'>('diff');
+  const [peekingOriginal, setPeekingOriginal] = useState(false);
   const [dragging, setDragging] = useState<PaneSide | null>(null);
   const [narrow, setNarrow] = useState(() => window.matchMedia?.(IMAGE_PREVIEW_NARROW_QUERY).matches ?? false);
   const canCompare =
@@ -129,11 +131,25 @@ export default function ImagePreviewModal({
     pointers.current.clear();
     setDragging(null);
     clearZoomFeedback();
+    setDifferenceLayer('diff');
+    setPeekingOriginal(false);
     if (!overlay) {
       resetDifferenceViews();
     }
     setDifferenceMode(!overlay);
   }
+
+  useEffect(() => {
+    if (!overlay || differenceState !== 'ready') return;
+    canvases.current.B?.focus({ preventScroll: true });
+  }, [overlay, differenceState]);
+
+  useEffect(() => {
+    if (!peekingOriginal) return;
+    const release = () => setPeekingOriginal(false);
+    window.addEventListener('blur', release);
+    return () => window.removeEventListener('blur', release);
+  }, [peekingOriginal]);
 
   useDialog(true, panel, onClose);
 
@@ -304,15 +320,14 @@ export default function ImagePreviewModal({
       : null;
 
   const output = imageDifferenceRenderSize(reference);
+  const proportionalOverlay = Boolean(images.A && images.B && imageAspectMatches(images.A, images.B));
+  const activeLayer: 'diff' | PaneSide =
+    overlay && differenceState === 'ready' ? (peekingOriginal ? 'A' : differenceLayer) : 'diff';
   const differentDimensions =
     images.A && images.B && (images.A.width !== images.B.width || images.A.height !== images.B.height);
   const differenceNotice = overlay
     ? [
-        differentDimensions
-          ? imageAspectMatches(images.A!, images.B!)
-            ? copy.scaledComparison
-            : copy.differentDimensions
-          : null,
+        differentDimensions ? (proportionalOverlay ? copy.scaledComparison : copy.differentDimensions) : null,
         output.width < reference.width || output.height < reference.height ? copy.reducedResolution : null
       ]
         .filter(Boolean)
@@ -369,6 +384,12 @@ export default function ImagePreviewModal({
       onKeyDown={(event) => {
         const side = canvasSide(event.target);
         if (!side || event.altKey || event.ctrlKey || event.metaKey || !imageReady(side)) return;
+        if (overlay && event.key === ' ') {
+          if (!event.repeat) setPeekingOriginal(true);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (event.key === '+' || event.key === '=') zoom(side, 1.25);
         else if (event.key === '-') zoom(side, 0.8);
         else if (event.key === '0') resetView(null, side);
@@ -384,6 +405,9 @@ export default function ImagePreviewModal({
         else return;
         event.preventDefault();
         event.stopPropagation();
+      }}
+      onKeyUp={(event) => {
+        if (event.key === ' ' && peekingOriginal) setPeekingOriginal(false);
       }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -405,6 +429,8 @@ export default function ImagePreviewModal({
         <div className={previewClass('image-preview-panes')}>
           {sides.map((side) => {
             const source = images[side];
+            const displayedSide = overlay && activeLayer === 'A' ? 'A' : side;
+            const displayedSource = images[displayedSide];
             const image = renderImage(side);
             const view = resolveView(currentViews[side], image, sizes[side]);
             const ready = Boolean(source?.src) && imageReady(side);
@@ -435,13 +461,36 @@ export default function ImagePreviewModal({
                   )}
                   <h2
                     className={previewClass('image-preview-filename')}
-                    title={fileNames[side] + (ready && source ? `\n${source.width} × ${source.height}` : '')}
+                    title={
+                      fileNames[displayedSide] +
+                      (ready && displayedSource ? `\n${displayedSource.width} × ${displayedSource.height}` : '')
+                    }
                   >
-                    {fileNames[side]}
+                    {fileNames[displayedSide]}
                   </h2>
-                  {ready && source && source.width > 0 && source.height > 0 && (
+                  {overlay && differenceState === 'ready' && (
+                    <div
+                      className={previewClass('image-preview-layer-switch')}
+                      role="group"
+                      aria-label={copy.differenceLayer}
+                      title={copy.differenceLayerHint}
+                    >
+                      {(['diff', 'A', 'B'] as const).map((layer) => (
+                        <button
+                          key={layer}
+                          type="button"
+                          className={previewClass('image-preview-layer-option')}
+                          aria-pressed={activeLayer === layer}
+                          onClick={() => setDifferenceLayer(layer)}
+                        >
+                          {layer === 'diff' ? copy.differenceLayerDiff : layer === 'A' ? copy.original : copy.revised}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {ready && displayedSource && displayedSource.width > 0 && displayedSource.height > 0 && (
                     <span className={previewClass('image-preview-dimensions')}>
-                      {source.width} × {source.height}
+                      {displayedSource.width} × {displayedSource.height}
                     </span>
                   )}
                   {side === controlsSide && (
@@ -508,8 +557,17 @@ export default function ImagePreviewModal({
                             className={previewClass('image-preview-image', 'image-preview-difference-canvas')}
                             role="img"
                             aria-label={copy.differenceHint}
-                            style={imageStyle(image, view, ready)}
+                            style={imageStyle(image, view, ready && activeLayer === 'diff')}
                           />
+                          {ready && activeLayer !== 'diff' && images[activeLayer]?.src && (
+                            <img
+                              className={previewClass('image-preview-image', 'image-preview-difference-source')}
+                              src={images[activeLayer].src}
+                              alt={images[activeLayer].alt || i18n.documentPane.embeddedImageAlt}
+                              draggable={false}
+                              style={overlaySourceStyle(image, view, ready, proportionalOverlay)}
+                            />
+                          )}
                         </>
                       ) : (
                         <img
@@ -527,6 +585,35 @@ export default function ImagePreviewModal({
                     <div className={previewClass('image-preview-empty')}>
                       <PreviewIcon name="image" />
                       <strong>{emptyMessage(side)}</strong>
+                    </div>
+                  )}
+                  {overlay && ready && (activeLayer === 'diff' || peekingOriginal) && (
+                    <div
+                      className={previewClass('image-preview-difference-legend', peekingOriginal && 'is-peeking')}
+                      aria-hidden="true"
+                    >
+                      {peekingOriginal ? (
+                        <span className={previewClass('image-preview-legend-item')}>
+                          <span className={previewClass('image-preview-legend-dot', 'is-peek')} />
+                          {copy.differencePeeking}
+                        </span>
+                      ) : (
+                        <>
+                          <span className={previewClass('image-preview-legend-item')}>
+                            <span className={previewClass('image-preview-legend-swatch', 'is-changed')} />
+                            {copy.differenceLegendChanged}
+                          </span>
+                          <span className={previewClass('image-preview-legend-sep')} />
+                          <span className={previewClass('image-preview-legend-item')}>
+                            <span className={previewClass('image-preview-legend-swatch', 'is-removed')} />
+                            {copy.differenceLegendRemoved}
+                          </span>
+                          <span className={previewClass('image-preview-legend-sep', 'is-desktop-only')} />
+                          <span className={previewClass('image-preview-legend-hint', 'is-desktop-only')}>
+                            {copy.differenceLegendPeek}
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
                   {zoomFeedback === side && (
@@ -586,5 +673,18 @@ function imageStyle(image: ImageSize, view: ResolvedImageView, ready: boolean): 
     transform:
       `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${view.scale})` +
       ` scaleX(${view.flipX ? -1 : 1}) scaleY(${view.flipY ? -1 : 1}) rotate(${view.rotation}deg)`
+  };
+}
+
+function overlaySourceStyle(
+  image: ImageSize,
+  view: ResolvedImageView,
+  ready: boolean,
+  proportional: boolean
+): CSSProperties {
+  return {
+    ...imageStyle(image, view, ready),
+    objectFit: proportional ? 'fill' : 'none',
+    objectPosition: proportional ? 'center' : 'left top'
   };
 }

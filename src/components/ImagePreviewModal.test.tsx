@@ -400,6 +400,52 @@ describe('ImagePreviewModal', () => {
     expect(document.querySelector('.image-preview-pane.is-active')?.getAttribute('data-side')).toBe('A');
   });
 
+  it('switches between diff, original, and revised layers in place and peeks original on Space', async () => {
+    vi.mocked(renderImageDifference).mockResolvedValue({ status: 'ready' });
+    renderReadyPreview({
+      ...preview,
+      images: {
+        A: { src: 'blob:original', alt: 'Original chart', width: 400, height: 300 },
+        B: { src: 'blob:revised', alt: 'Revised chart', width: 480, height: 300 }
+      }
+    });
+    await act(async () => clickControl('Difference overlay'));
+    const overlayCanvas = document.querySelector<HTMLCanvasElement>('.image-preview-difference-canvas')!;
+    expect(overlayCanvas.style.visibility).toBe('visible');
+    expect(document.querySelector('.image-preview-difference-source')).toBeNull();
+
+    clickControl('Original');
+    expect(overlayCanvas.style.visibility).toBe('hidden');
+    const sourceA = document.querySelector<HTMLImageElement>('.image-preview-difference-source')!;
+    expect(sourceA.getAttribute('src')).toBe('blob:original');
+    expect(sourceA.style.objectFit).toBe('none');
+    expect(sourceA.style.objectPosition).toBe('left top');
+
+    clickControl('Revised');
+    expect(document.querySelector<HTMLImageElement>('.image-preview-difference-source')?.getAttribute('src')).toBe(
+      'blob:revised'
+    );
+
+    clickControl('Diff');
+    expect(overlayCanvas.style.visibility).toBe('visible');
+
+    // Holding Space on the overlay canvas peeks the original image and releases on keyup / blur.
+    expect(pressKey(canvas('B'), ' ').defaultPrevented).toBe(true);
+    expect(overlayCanvas.style.visibility).toBe('hidden');
+    expect(document.querySelector<HTMLImageElement>('.image-preview-difference-source')?.getAttribute('src')).toBe(
+      'blob:original'
+    );
+    dispatch(canvas('B'), new KeyboardEvent('keyup', { bubbles: true, key: ' ' }));
+    expect(overlayCanvas.style.visibility).toBe('visible');
+
+    pressKey(canvas('B'), ' ');
+    expect(overlayCanvas.style.visibility).toBe('hidden');
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    expect(overlayCanvas.style.visibility).toBe('visible');
+  });
+
   it('aborts an overlay on return and ignores a stale completion', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let complete!: (result: ImageDifferenceResult) => void;
