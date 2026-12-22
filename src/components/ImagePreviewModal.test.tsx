@@ -70,7 +70,10 @@ function renderReadyPreview(value = preview) {
 
 function transform(side: 'A' | 'B') {
   const value = canvas(side).querySelector('img')!.style.transform;
-  const offsets = Array.from(value.matchAll(/calc\(-50% \+ (.*?)px\)/g), (match) => Number(match[1]));
+  const offsets = Array.from(value.matchAll(/calc\(-50% ([+-]) (.*?)px\)/g), (match) => {
+    const amount = Number(match[2]);
+    return (match[1] === '-' ? -amount : amount) || 0;
+  });
   return {
     x: offsets[0]!,
     y: offsets[1]!,

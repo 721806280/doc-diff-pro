@@ -57,7 +57,13 @@ describe('React app workflow', () => {
   afterEach(() => {
     act(() => root.unmount());
     host.remove();
-    vi.useRealTimers();
+    if (vi.isFakeTimers()) {
+      // Flush jsdom's RenderingScheduler frame timer before restoring real
+      // timers; discarding its fake timer leaves #timer non-null and stalls
+      // requestAnimationFrame for later tests in this file.
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
+    }
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
