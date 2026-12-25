@@ -93,10 +93,6 @@ test('imports documents and uses the bundled worker and image overlay under the 
   await expect(original.locator('img').first()).toHaveAttribute('data-ddv-image-change', 'unchanged');
   await expect(original.locator('img').nth(2)).toHaveAttribute('data-ddv-image-change', 'revised');
   await original.locator('img').nth(2).click();
-  await page.getByRole('button', { name: '放大', exact: true }).click();
-  const sources = page.locator('img.image-preview-image');
-  const before = await sources.evaluateAll((images) => images.map((image) => image.getAttribute('style')));
-  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   const canvas = page.locator('.image-preview-difference-canvas');
   await expect(canvas).toBeVisible();
   const red = await canvas.evaluate((element: HTMLCanvasElement) => {
@@ -109,6 +105,13 @@ test('imports documents and uses the bundled worker and image overlay under the 
   });
   expect(red).toBeGreaterThan(100);
   await expect(page.locator('.image-preview-filename')).toHaveText('structure-images-revised.docx');
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
+  const sources = page.locator('img.image-preview-image');
+  await expect(sources).toHaveCount(2);
+  await page.getByRole('button', { name: '放大', exact: true }).click();
+  const before = await sources.evaluateAll((images) => images.map((image) => image.getAttribute('style')));
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
+  await expect(canvas).toBeVisible();
   await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   await expect(sources).toHaveCount(2);
   await expect(sources.nth(0)).toHaveAttribute('style', before[0]!);

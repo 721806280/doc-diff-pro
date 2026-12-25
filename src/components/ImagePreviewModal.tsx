@@ -73,11 +73,17 @@ export default function ImagePreviewModal({
   } = useImagePreviewViews();
   const [selectedSide, setActive] = useState(preview.side);
   const [linked, setLinked] = useState(true);
-  const [differenceMode, setDifferenceMode] = useState(false);
+  const [differenceMode, setDifferenceMode] = useState(
+    () => preview.compared && preview.kind === 'revised' && SIDES.every((side) => Boolean(preview.images[side]?.src))
+  );
   const [differenceLayer, setDifferenceLayer] = useState<'diff' | 'A' | 'B'>('diff');
   const [peekingOriginal, setPeekingOriginal] = useState(false);
   const [dragging, setDragging] = useState<PaneSide | null>(null);
   const [narrow, setNarrow] = useState(() => window.matchMedia?.(IMAGE_PREVIEW_NARROW_QUERY).matches ?? false);
+  const [viewport, setViewport] = useState<ImageSize>(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight
+  }));
   const canCompare =
     preview.compared &&
     preview.kind === 'revised' &&
@@ -90,20 +96,24 @@ export default function ImagePreviewModal({
         ? otherSide
         : selectedSide;
   const overlay = canCompare && differenceMode;
+  const imageA = images.A;
+  const imageB = images.B;
+  const bothDimensionsKnown = Boolean(imageA?.width && imageA.height && imageB?.width && imageB.height);
   const reference = useMemo(
     () => ({
-      width: Math.max(images.A?.width ?? 0, images.B?.width ?? 0),
-      height: Math.max(images.A?.height ?? 0, images.B?.height ?? 0)
+      width: Math.max(imageA?.width ?? 0, imageB?.width ?? 0),
+      height: Math.max(imageA?.height ?? 0, imageB?.height ?? 0)
     }),
-    [images.A?.width, images.A?.height, images.B?.width, images.B?.height]
+    [imageA?.width, imageA?.height, imageB?.width, imageB?.height]
   );
-  const differenceState = useImageDifference(
-    overlay,
+  const rawDifferenceState = useImageDifference(
+    overlay && bothDimensionsKnown,
     differenceCanvas,
-    images.A?.src ?? '',
-    images.B?.src ?? '',
+    imageA?.src ?? '',
+    imageB?.src ?? '',
     reference
   );
+  const differenceState = overlay && !bothDimensionsKnown ? 'loading' : rawDifferenceState;
   const active = overlay ? 'B' : canCompare ? selectedSide : singleSide;
   const sides: PaneSide[] = overlay ? ['B'] : canCompare ? SIDES : [singleSide];
   const controlsSide = canCompare && !overlay ? (narrow ? 'A' : 'B') : active;
@@ -124,8 +134,47 @@ export default function ImagePreviewModal({
     });
 
   function imageReady(side: PaneSide): boolean {
-    return loadState[side] === 'ready' && (!overlay || differenceState === 'ready');
+    return overlay ? differenceState === 'ready' : loadState[side] === 'ready';
   }
+
+  useEffect(() => {
+    if (!overlay || bothDimensionsKnown) return;
+    let cancelled = false;
+    const pending: HTMLImageElement[] = [];
+    for (const [side, source] of [
+      ['A', imageA],
+      ['B', imageB]
+    ] as const) {
+      if (!source?.src || (source.width > 0 && source.height > 0)) continue;
+      const probe = new Image();
+      probe.onload = () => {
+        if (cancelled) return;
+        if (!probe.naturalWidth || !probe.naturalHeight) {
+          setLoadState((previous) => ({ ...previous, [side]: 'error' }));
+          return;
+        }
+        setImages((previous) => ({
+          ...previous,
+          [side]: { ...previous[side]!, width: probe.naturalWidth, height: probe.naturalHeight }
+        }));
+        setLoadState((previous) => ({ ...previous, [side]: 'ready' }));
+      };
+      probe.onerror = () => {
+        if (cancelled) return;
+        setLoadState((previous) => ({ ...previous, [side]: 'error' }));
+      };
+      probe.src = source.src;
+      pending.push(probe);
+    }
+    return () => {
+      cancelled = true;
+      for (const probe of pending) {
+        probe.onload = null;
+        probe.onerror = null;
+        probe.src = '';
+      }
+    };
+  }, [overlay, bothDimensionsKnown, imageA, imageB]);
 
   function toggleDifference(): void {
     pointers.current.clear();
@@ -183,11 +232,19 @@ export default function ImagePreviewModal({
     for (const canvas of Object.values(canvases.current)) {
       if (canvas) observer?.observe(canvas);
     }
+    const handleResize = () => {
+      setViewport((previous) =>
+        previous.width === window.innerWidth && previous.height === window.innerHeight
+          ? previous
+          : { width: window.innerWidth, height: window.innerHeight }
+      );
+      measure();
+    };
     measure();
-    window.addEventListener('resize', measure);
+    window.addEventListener('resize', handleResize);
     return () => {
       observer?.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', handleResize);
     };
   }, [canCompare, singleSide, overlay]);
 
@@ -335,13 +392,35 @@ export default function ImagePreviewModal({
     : null;
   const notice = unavailableNotice || differenceNotice;
 
+  const sideBySide = canCompare && !overlay;
   const visibleImages = sides.map(renderImage);
   const imageWidth = Math.max(0, ...visibleImages.map((image) => image?.width ?? 0));
   const imageHeight = Math.max(0, ...visibleImages.map((image) => image?.height ?? 0));
+  const overlayPadding = narrow ? 20 : 48;
+  const chromeHeight = (narrow ? 155 : 108) + (overlay ? (narrow ? 32 : 36) : 0) + (notice ? 36 : 0);
+  const maxWidthCap = canCompare ? 1320 : 1120;
+  const maxPanelWidth = Math.max(300, Math.min(maxWidthCap, viewport.width - overlayPadding));
+  const maxPanelHeight = Math.max(360, Math.min(1040, viewport.height - overlayPadding));
+  const maxPaneWidth = sideBySide ? maxPanelWidth / 2 : maxPanelWidth;
+  const maxPaneHeight = Math.max(
+    120,
+    sideBySide && narrow ? (maxPanelHeight - chromeHeight) / 2 : maxPanelHeight - chromeHeight
+  );
+  const fitRatio =
+    imageWidth > 0 && imageHeight > 0
+      ? Math.min(1, Math.max(0, maxPaneWidth - 48) / imageWidth, Math.max(0, maxPaneHeight - 48) / imageHeight)
+      : 1;
+  const fittedWidth = Math.round(imageWidth * fitRatio);
+  const fittedHeight = Math.round(imageHeight * fitRatio);
+  const panelWidth = sideBySide
+    ? clamp((fittedWidth + 96) * 2, 900, 1320)
+    : overlay
+      ? clamp(fittedWidth + 96, 640, 1320)
+      : clamp(fittedWidth + 96, 560, 1120);
+  const panelHeight = clamp(fittedHeight + chromeHeight + 72, 420, 1040);
   const panelStyle = {
-    '--image-preview-width':
-      (canCompare ? clamp((imageWidth + 96) * 2, 900, 1320) : clamp(imageWidth + 96, 560, 1120)) + 'px',
-    '--image-preview-height': clamp(imageHeight + 220, 460, 820) + 'px'
+    '--image-preview-width': panelWidth + 'px',
+    '--image-preview-height': panelHeight + 'px'
   } as CSSProperties;
   const similarityPercent =
     preview.similarity === undefined
@@ -418,6 +497,7 @@ export default function ImagePreviewModal({
         className={previewClass(
           'image-preview-panel',
           canCompare ? 'is-comparison' : 'is-single',
+          overlay && 'is-difference',
           canCompare && !overlay && !linked && 'is-independent'
         )}
         style={panelStyle}
@@ -587,41 +667,42 @@ export default function ImagePreviewModal({
                       <strong>{emptyMessage(side)}</strong>
                     </div>
                   )}
-                  {overlay && ready && (activeLayer === 'diff' || peekingOriginal) && (
-                    <div
-                      className={previewClass('image-preview-difference-legend', peekingOriginal && 'is-peeking')}
-                      aria-hidden="true"
-                    >
-                      {peekingOriginal ? (
-                        <span className={previewClass('image-preview-legend-item')}>
-                          <span className={previewClass('image-preview-legend-dot', 'is-peek')} />
-                          {copy.differencePeeking}
-                        </span>
-                      ) : (
-                        <>
-                          <span className={previewClass('image-preview-legend-item')}>
-                            <span className={previewClass('image-preview-legend-swatch', 'is-changed')} />
-                            {copy.differenceLegendChanged}
-                          </span>
-                          <span className={previewClass('image-preview-legend-sep')} />
-                          <span className={previewClass('image-preview-legend-item')}>
-                            <span className={previewClass('image-preview-legend-swatch', 'is-removed')} />
-                            {copy.differenceLegendRemoved}
-                          </span>
-                          <span className={previewClass('image-preview-legend-sep', 'is-desktop-only')} />
-                          <span className={previewClass('image-preview-legend-hint', 'is-desktop-only')}>
-                            {copy.differenceLegendPeek}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  )}
                   {zoomFeedback === side && (
                     <span className={previewClass('image-preview-scale-overlay')} role="status" aria-live="polite">
                       {Math.round(view.scale * 100)}%
                     </span>
                   )}
                 </div>
+                {overlay && (
+                  <div className={previewClass('image-preview-difference-legend-bar')} aria-hidden="true">
+                    {ready && (activeLayer === 'diff' || peekingOriginal) && (
+                      <div className={previewClass('image-preview-difference-legend', peekingOriginal && 'is-peeking')}>
+                        {peekingOriginal ? (
+                          <span className={previewClass('image-preview-legend-item')}>
+                            <span className={previewClass('image-preview-legend-dot', 'is-peek')} />
+                            {copy.differencePeeking}
+                          </span>
+                        ) : (
+                          <>
+                            <span className={previewClass('image-preview-legend-item')}>
+                              <span className={previewClass('image-preview-legend-swatch', 'is-changed')} />
+                              {copy.differenceLegendChanged}
+                            </span>
+                            <span className={previewClass('image-preview-legend-sep')} />
+                            <span className={previewClass('image-preview-legend-item')}>
+                              <span className={previewClass('image-preview-legend-swatch', 'is-removed')} />
+                              {copy.differenceLegendRemoved}
+                            </span>
+                            <span className={previewClass('image-preview-legend-sep', 'is-desktop-only')} />
+                            <span className={previewClass('image-preview-legend-hint', 'is-desktop-only')}>
+                              {copy.differenceLegendPeek}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
             );
           })}

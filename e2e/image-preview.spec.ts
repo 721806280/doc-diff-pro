@@ -40,6 +40,10 @@ test('opens the paired images from either side and returns to the clicked figure
     const figure = side === 'A' ? original : revision;
     await figure.scrollIntoViewIfNeeded();
     await figure.click();
+    const overlayDialog = page.getByRole('dialog', { name: '差异叠加', exact: true });
+    await expect(overlayDialog).toBeVisible();
+    await expect(page.locator('.image-preview-difference-canvas')).toBeVisible();
+    await page.getByRole('button', { name: '差异叠加', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '图片对比' });
     await expect(dialog).toBeVisible();
     await expect(previewImage(page, 'A')).toHaveAttribute('src', sources[0] ?? '');
@@ -70,7 +74,7 @@ test('opens the paired images from either side and returns to the clicked figure
   await page.getByRole('button', { name: '切换到夜间模式', exact: true }).click();
   await showDocument(page, 'A', isMobile);
   await original.click();
-  await expect(previewImage(page, 'A')).toBeVisible();
+  await expect(page.locator('.image-preview-difference-canvas')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('image-comparison-dark.png'), animations: 'disabled' });
 });
 
@@ -112,6 +116,7 @@ test('pairs unchanged figures and leaves additions and removals on their correct
 test('links zoom and pan between paired images', async ({ page }) => {
   await loadComparison(page);
   await page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first().click();
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   const a = previewImage(page, 'A');
   const b = previewImage(page, 'B');
   const canvas = page.locator('.image-preview-canvas[data-side="A"]');
@@ -138,6 +143,7 @@ test('links zoom and pan between paired images', async ({ page }) => {
 test('zooms the focused image independently when linking is disabled', async ({ page }) => {
   await loadComparison(page);
   await page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first().click();
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   const a = previewImage(page, 'A');
   const b = previewImage(page, 'B');
   await page.getByRole('button', { name: '放大', exact: true }).click();
@@ -159,6 +165,7 @@ test('zooms the focused image independently when linking is disabled', async ({ 
 test('switches image sizes and zooms with keyboard and wheel input', async ({ page, isMobile }) => {
   await loadComparison(page);
   await page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first().click();
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   const a = previewImage(page, 'A');
   const canvas = page.locator('.image-preview-canvas[data-side="A"]');
 
@@ -183,6 +190,7 @@ test('rotates and flips in screen directions and fits rotated images', async ({ 
   await loadComparison(page);
   const figure = page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first();
   await figure.click();
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   const a = previewImage(page, 'A');
   const b = previewImage(page, 'B');
   await expect(a).toBeVisible();
@@ -225,6 +233,7 @@ test('preserves independent orientations when relinking and resets the view', as
   const figure = page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first();
   const dialog = page.getByRole('dialog', { name: '图片对比' });
   await figure.click();
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   const a = previewImage(page, 'A');
   const b = previewImage(page, 'B');
   await expect(a).toBeVisible();
@@ -258,6 +267,7 @@ test('preserves independent orientations when relinking and resets the view', as
   await expect(dialog).toBeHidden();
   await expect(figure).toBeFocused();
   await figure.click();
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   await expect(dialog).toBeVisible();
   expect(await previewOrientation(page, 'A')).toEqual([1, 0, 0, 1]);
   await expect(reset).toBeDisabled();
@@ -271,6 +281,8 @@ test('keeps narrow-screen controls tappable and the similarity explanation reada
   await loadComparison(page);
   await page.locator('.language-trigger').click();
   await page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first().click();
+  await expect(page.getByRole('dialog', { name: 'Difference overlay' })).toBeVisible();
+  await page.getByRole('button', { name: 'Difference overlay', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Image comparison' })).toBeVisible();
   const link = page.getByRole('button', { name: 'Link image controls' });
   if (isMobile) await link.tap();
@@ -335,15 +347,11 @@ test('keeps narrow-screen controls tappable and the similarity explanation reada
   await page.screenshot({ path: testInfo.outputPath('image-similarity-narrow-en.png'), animations: 'disabled' });
 });
 
-test('renders changes over the revised source and preserves the side-by-side view', async ({ page }, testInfo) => {
+test('renders changes over the revised source by default and preserves the side-by-side view', async ({
+  page
+}, testInfo) => {
   await loadComparison(page);
   await page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first().click();
-  await page.getByRole('button', { name: '放大', exact: true }).click();
-  const before = [
-    await previewImage(page, 'A').getAttribute('style'),
-    await previewImage(page, 'B').getAttribute('style')
-  ];
-  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '差异叠加', exact: true });
   await expect(dialog).toBeVisible();
   const canvas = page.locator('.image-preview-difference-canvas');
@@ -359,6 +367,16 @@ test('renders changes over the revised source and preserves the side-by-side vie
   });
   expect(redPixels).toBeGreaterThan(100);
   await page.screenshot({ path: testInfo.outputPath('image-difference-overlay.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
+  await expect(previewImage(page, 'A')).toBeVisible();
+  await expect(previewImage(page, 'B')).toBeVisible();
+  await page.getByRole('button', { name: '放大', exact: true }).click();
+  const before = [
+    await previewImage(page, 'A').getAttribute('style'),
+    await previewImage(page, 'B').getAttribute('style')
+  ];
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
+  await expect(canvas).toBeVisible();
   await page.getByRole('button', { name: '向右旋转 90°', exact: true }).click();
   await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   await expect(previewImage(page, 'A')).toHaveAttribute('style', before[0]!);
@@ -377,7 +395,6 @@ test('explains a failed difference render and returns to usable source images', 
     } as typeof original;
   });
   await page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first().click();
-  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   await expect(page.locator('.image-preview-empty')).toContainText('暂时无法生成差异叠加');
   await page.getByRole('button', { name: '返回并排对比', exact: true }).click();
   await expect(previewImage(page, 'A')).toBeVisible();
@@ -401,6 +418,7 @@ test('zooms with a touch pinch on mobile', async ({ page, isMobile, browserName 
   test.skip(!isMobile || browserName !== 'chromium', 'CDP touch injection requires mobile Chromium');
   await loadComparison(page);
   await page.locator('del[data-diff-image] img[data-ddv-image-change="revised"]').first().click();
+  await page.getByRole('button', { name: '差异叠加', exact: true }).click();
   const image = previewImage(page, 'A');
   await expect(image).toBeVisible();
   const initial = (await image.boundingBox())!.width;

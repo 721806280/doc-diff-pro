@@ -310,7 +310,7 @@ test('preserves merged cells and distinguishes repeated, re-encoded and edited f
     await expect(revised.locator('img').nth(index)).toHaveAttribute('data-ddv-image-pair', pair!);
   }
   await original.locator('img').nth(1).click();
-  await expect(page.locator('.image-preview-image')).toHaveCount(2);
+  await expect(page.locator('.image-preview-difference-canvas')).toBeVisible();
   // Different bytes are capped at 99%, even when the decoded pixels agree.
   await expect(page.locator('.image-preview-similarity')).toContainText('99%');
   await expect(page.locator('.image-preview-status').filter({ hasText: '内容相同' })).toHaveCount(0);

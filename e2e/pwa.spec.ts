@@ -131,7 +131,6 @@ test('reopens with the origin unavailable and compares local files and samples o
   await loadDocuments(offline);
   expect(new URL((await compareWorker).url()).pathname).toContain(BASE_PATH + 'assets/diffWorker-');
   await offline.locator('img[data-ddv-image-change="revised"]').first().click();
-  await offline.getByRole('button', { name: '差异叠加', exact: true }).click();
   await expect(offline.locator('.image-preview-difference-canvas')).toBeVisible();
 
   const samples = await context.newPage();

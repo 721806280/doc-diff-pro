@@ -172,6 +172,8 @@ test('opens a full-size preview without losing image-difference focus', async ({
 
   const preview = page.locator('.image-preview-overlay');
   await expect(preview).toBeVisible();
+  await expect(preview.locator('.image-preview-difference-canvas')).toBeVisible();
+  await page.getByRole('button', { name: /^(差异叠加|Difference overlay)$/ }).click();
   await expect(preview.locator('.image-preview-pane[data-side="A"] .image-preview-image')).toHaveAttribute(
     'src',
     source ?? ''

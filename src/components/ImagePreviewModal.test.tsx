@@ -45,25 +45,39 @@ function loadImage(side: 'A' | 'B', width = 480, height = 300): HTMLImageElement
   return image;
 }
 
-function renderReadyPreview(value = preview) {
-  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(288);
-  const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(248);
+function mockCanvasSize(widthValue = 288, heightValue = 248) {
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(widthValue);
+  const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(heightValue);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     return new DOMRect(0, 0, this.clientWidth, this.clientHeight);
   });
+  return { width, height };
+}
+
+function attachPointerCapture(side: 'A' | 'B'): void {
+  const target = canvas(side);
+  if (!target) return;
+  const captured = new Set<number>();
+  target.setPointerCapture = (id) => {
+    captured.add(id);
+  };
+  target.releasePointerCapture = (id) => {
+    captured.delete(id);
+  };
+  target.hasPointerCapture = (id) => captured.has(id);
+}
+
+function renderReadyPreview(value = preview) {
+  const { width, height } = mockCanvasSize();
   const view = renders.render(<ImagePreviewModal preview={value} fileNames={fileNames} onClose={vi.fn()} />);
+  if (document.querySelector('.image-preview-canvas.is-difference')) {
+    clickControl('Difference overlay');
+  }
   for (const side of ['A', 'B'] as const) {
     if (!document.contains(canvas(side))) continue;
     const image = value.images[side]!;
     loadImage(side, image.width, image.height);
-    const captured = new Set<number>();
-    canvas(side).setPointerCapture = (id) => {
-      captured.add(id);
-    };
-    canvas(side).releasePointerCapture = (id) => {
-      captured.delete(id);
-    };
-    canvas(side).hasPointerCapture = (id) => captured.has(id);
+    attachPointerCapture(side);
   }
   return { ...view, width, height };
 }
@@ -115,10 +129,18 @@ afterEach(() => {
 });
 
 describe('ImagePreviewModal', () => {
-  it('keeps both document sources in order when opened from the revision', () => {
+  it('defaults to difference overlay for revised images and keeps both sources in order in side-by-side view', () => {
     renders.render(<ImagePreviewModal preview={preview} fileNames={fileNames} onClose={vi.fn()} />);
+    const overlayDialog = getByRole(document.body, 'dialog', { name: 'Difference overlay' });
+    expect(overlayDialog.getAttribute('aria-modal')).toBe('true');
+    expect(overlayDialog.classList.contains('is-difference')).toBe(true);
+    expect(overlayDialog.querySelector('.image-preview-difference-canvas')).toBeTruthy();
+    expect(overlayDialog.querySelector('.image-preview-similarity')?.textContent).toContain('92.7%');
+
+    clickControl('Difference overlay');
     const dialog = getByRole(document.body, 'dialog', { name: 'Image comparison' });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.classList.contains('is-difference')).toBe(false);
     expect(dialog.textContent).toContain('original.docx');
     expect(dialog.textContent).toContain('revised.docx');
     expect(dialog.querySelector('.image-preview-similarity')?.textContent).toContain('92.7%');
@@ -308,17 +330,22 @@ describe('ImagePreviewModal', () => {
     expect(getByRole<HTMLButtonElement>(document.body, 'button', { name: 'Reset view' }).disabled).toBe(true);
   });
 
-  it('overlays both sources in a difference view and toggles back from the same control', () => {
-    renderReadyPreview();
-    clickControl('Difference overlay');
+  it('overlays both sources by default and toggles to side-by-side and back from the same control', async () => {
+    vi.mocked(renderImageDifference).mockResolvedValue({ status: 'ready' });
+    mockCanvasSize();
+    await act(async () => {
+      renders.render(<ImagePreviewModal preview={preview} fileNames={fileNames} onClose={vi.fn()} />);
+    });
 
     expect(document.querySelectorAll('.image-preview-pane')).toHaveLength(1);
     const differenceCanvas = document.querySelector<HTMLCanvasElement>('.image-preview-difference-canvas');
     expect(differenceCanvas).toBeTruthy();
+    expect(differenceCanvas!.style.visibility).toBe('visible');
     expect(document.querySelector('.image-preview-link')).toBeNull();
     expect(document.querySelector('.image-preview-similarity')?.textContent).toContain('92.7%');
     expect(getByRole(document.body, 'dialog', { name: 'Difference overlay' })).toBeTruthy();
     expect(document.querySelector('.image-preview-source-label')?.textContent).toBe('Difference overlay');
+    expect(getByRole<HTMLButtonElement>(document.body, 'button', { name: 'Zoom in' }).disabled).toBe(false);
 
     expect(differenceCanvas!.style.width).toBe('480px');
     expect(differenceCanvas!.style.height).toBe('300px');
@@ -332,12 +359,16 @@ describe('ImagePreviewModal', () => {
       (label) => label.textContent
     );
     expect(sourceLabels).toEqual(expect.arrayContaining(['Original', 'Revised']));
+    loadImage('A');
+    loadImage('B');
     expect(getByRole<HTMLButtonElement>(document.body, 'button', { name: 'Link image controls' }).disabled).toBe(false);
+    await act(async () => clickControl('Difference overlay'));
+    expect(document.querySelectorAll('.image-preview-pane')).toHaveLength(1);
+    expect(getByRole(document.body, 'dialog', { name: 'Difference overlay' })).toBeTruthy();
   });
 
   it('names a difference view opened initially from the original side', () => {
-    renderReadyPreview({ ...preview, side: 'A' });
-    clickControl('Difference overlay');
+    renders.render(<ImagePreviewModal preview={{ ...preview, side: 'A' }} fileNames={fileNames} onClose={vi.fn()} />);
 
     expect(getByRole(document.body, 'dialog', { name: 'Difference overlay' })).toBeTruthy();
     expect(document.querySelector('.image-preview-source-label')?.textContent).toBe('Difference overlay');
@@ -345,8 +376,9 @@ describe('ImagePreviewModal', () => {
     expect(document.querySelector('.image-preview-pane')?.getAttribute('aria-label')).toBe('Difference overlay');
   });
 
-  it('waits for both source images before allowing a difference view', () => {
+  it('waits for both source images in side-by-side view before allowing a return to difference view', () => {
     renders.render(<ImagePreviewModal preview={preview} fileNames={fileNames} onClose={vi.fn()} />);
+    clickControl('Difference overlay');
     const toggle = getByRole<HTMLButtonElement>(document.body, 'button', { name: 'Difference overlay' });
     expect(toggle.disabled).toBe(true);
     loadImage('A');
@@ -365,8 +397,8 @@ describe('ImagePreviewModal', () => {
           complete = resolve;
         })
     );
-    renderReadyPreview();
-    clickControl('Difference overlay');
+    mockCanvasSize();
+    renders.render(<ImagePreviewModal preview={preview} fileNames={fileNames} onClose={vi.fn()} />);
     expect(document.querySelector('.image-preview-loading')?.textContent).toBe('Preparing difference overlay…');
     await act(async () => complete({ status: 'error', error }));
     expect(warn).toHaveBeenCalledWith('[Image difference overlay]', error);
@@ -375,6 +407,8 @@ describe('ImagePreviewModal', () => {
     clickControl('Return to side-by-side comparison');
     expect(document.querySelectorAll('.image-preview-pane')).toHaveLength(2);
     expect(document.querySelector('.image-preview-empty')).toBeNull();
+    loadImage('A');
+    loadImage('B');
     clickControl('Difference overlay');
     expect(document.querySelector('.image-preview-loading')?.textContent).toBe('Preparing difference overlay…');
     await act(async () => complete({ status: 'ready' }));
@@ -402,14 +436,22 @@ describe('ImagePreviewModal', () => {
 
   it('switches between diff, original, and revised layers in place and peeks original on Space', async () => {
     vi.mocked(renderImageDifference).mockResolvedValue({ status: 'ready' });
-    renderReadyPreview({
-      ...preview,
-      images: {
-        A: { src: 'blob:original', alt: 'Original chart', width: 400, height: 300 },
-        B: { src: 'blob:revised', alt: 'Revised chart', width: 480, height: 300 }
-      }
+    mockCanvasSize();
+    await act(async () => {
+      renders.render(
+        <ImagePreviewModal
+          preview={{
+            ...preview,
+            images: {
+              A: { src: 'blob:original', alt: 'Original chart', width: 400, height: 300 },
+              B: { src: 'blob:revised', alt: 'Revised chart', width: 480, height: 300 }
+            }
+          }}
+          fileNames={fileNames}
+          onClose={vi.fn()}
+        />
+      );
     });
-    await act(async () => clickControl('Difference overlay'));
     const overlayCanvas = document.querySelector<HTMLCanvasElement>('.image-preview-difference-canvas')!;
     expect(overlayCanvas.style.visibility).toBe('visible');
     expect(document.querySelector('.image-preview-difference-source')).toBeNull();
@@ -455,8 +497,8 @@ describe('ImagePreviewModal', () => {
           complete = resolve;
         })
     );
-    renderReadyPreview();
-    clickControl('Difference overlay');
+    mockCanvasSize();
+    renders.render(<ImagePreviewModal preview={preview} fileNames={fileNames} onClose={vi.fn()} />);
     const signal = vi.mocked(renderImageDifference).mock.calls.at(-1)![4]!;
     clickControl('Difference overlay');
     expect(signal.aborted).toBe(true);
@@ -465,6 +507,8 @@ describe('ImagePreviewModal', () => {
     );
     expect(document.querySelector('.image-preview-empty')).toBeNull();
     expect(warn).not.toHaveBeenCalled();
+    loadImage('A');
+    loadImage('B');
     clickControl('Difference overlay');
     const pending = vi.mocked(renderImageDifference).mock.calls.at(-1)![4]!;
     renders.cleanup();
@@ -472,28 +516,178 @@ describe('ImagePreviewModal', () => {
   });
 
   it('explains size alignment and reduced overlay resolution', () => {
-    renderReadyPreview({
-      ...preview,
-      images: {
-        A: { ...preview.images.A!, width: 8000, height: 4000 },
-        B: { ...preview.images.B!, width: 4000, height: 4000 }
-      }
-    });
-    clickControl('Difference overlay');
+    renders.render(
+      <ImagePreviewModal
+        preview={{
+          ...preview,
+          images: {
+            A: { ...preview.images.A!, width: 8000, height: 4000 },
+            B: { ...preview.images.B!, width: 4000, height: 4000 }
+          }
+        }}
+        fileNames={fileNames}
+        onClose={vi.fn()}
+      />
+    );
     expect(document.querySelector('.image-preview-notice')?.textContent).toContain('top-left corners');
     expect(document.querySelector('.image-preview-notice')?.textContent).toContain('reduced resolution');
   });
 
   it('explains proportional re-exports', () => {
-    renderReadyPreview({
-      ...preview,
-      images: {
-        A: preview.images.A,
-        B: { ...preview.images.B!, width: 960, height: 600 }
-      }
-    });
-    clickControl('Difference overlay');
+    renders.render(
+      <ImagePreviewModal
+        preview={{
+          ...preview,
+          images: {
+            A: preview.images.A,
+            B: { ...preview.images.B!, width: 960, height: 600 }
+          }
+        }}
+        fileNames={fileNames}
+        onClose={vi.fn()}
+      />
+    );
     expect(document.querySelector('.image-preview-notice')?.textContent).toContain('scaled proportionally');
+  });
+
+  it('sizes the dialog proportionally for difference overlay, side-by-side, and viewport bounds', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1920);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1080);
+    const view = renders.render(<ImagePreviewModal preview={preview} fileNames={fileNames} onClose={vi.fn()} />);
+    const panel = () => document.querySelector<HTMLElement>('.image-preview-panel')!;
+    // Single-pane difference overlay for 480x300 uses compact single-pane width instead of 2x side-by-side width.
+    expect(panel().style.getPropertyValue('--image-preview-width')).toBe('640px');
+    expect(panel().style.getPropertyValue('--image-preview-height')).toBe('516px');
+
+    // Switching to two-pane side-by-side expands width for both panes.
+    clickControl('Difference overlay');
+    expect(panel().style.getPropertyValue('--image-preview-width')).toBe('1152px');
+    expect(panel().style.getPropertyValue('--image-preview-height')).toBe('480px');
+
+    // Wide HD image in overlay scales height to the fitted image height rather than leaving excessive empty space.
+    view.rerender(
+      <ImagePreviewModal
+        key="wide-hd"
+        preview={{
+          ...preview,
+          images: {
+            A: { src: 'blob:original', alt: 'Original', width: 1920, height: 1080 },
+            B: { src: 'blob:revised', alt: 'Revised', width: 1920, height: 1080 }
+          }
+        }}
+        fileNames={fileNames}
+        onClose={vi.fn()}
+      />
+    );
+    expect(panel().style.getPropertyValue('--image-preview-width')).toBe('1320px');
+    expect(panel().style.getPropertyValue('--image-preview-height')).toBe('932px');
+
+    // On a compact 1280x720 viewport, a height-constrained image trims panel width instead of leaving wide sidebars.
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(720);
+    dispatch(window, new Event('resize'));
+    expect(panel().style.getPropertyValue('--image-preview-width')).toBe('949px');
+    expect(panel().style.getPropertyValue('--image-preview-height')).toBe('696px');
+
+    // Tall portrait image gets extra height room on a large screen while staying sleek in width.
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1920);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1080);
+    view.rerender(
+      <ImagePreviewModal
+        key="portrait"
+        preview={{
+          ...preview,
+          images: {
+            A: { src: 'blob:original', alt: 'Original', width: 400, height: 700 },
+            B: { src: 'blob:revised', alt: 'Revised', width: 400, height: 700 }
+          }
+        }}
+        fileNames={fileNames}
+        onClose={vi.fn()}
+      />
+    );
+    expect(panel().style.getPropertyValue('--image-preview-width')).toBe('640px');
+    expect(panel().style.getPropertyValue('--image-preview-height')).toBe('916px');
+  });
+
+  it('probes missing source dimensions before rendering the default difference overlay and falls back on error', async () => {
+    const probes: Array<{
+      src: string;
+      naturalWidth: number;
+      naturalHeight: number;
+      onload: (() => void) | null;
+      onerror: (() => void) | null;
+    }> = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        naturalWidth = 0;
+        naturalHeight = 0;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        private _src = '';
+        constructor() {
+          probes.push(this);
+        }
+        get src() {
+          return this._src;
+        }
+        set src(value: string) {
+          this._src = value;
+        }
+      }
+    );
+    vi.mocked(renderImageDifference).mockResolvedValue({ status: 'ready' });
+    const view = renders.render(
+      <ImagePreviewModal
+        preview={{
+          ...preview,
+          images: {
+            A: { src: 'blob:original', alt: 'Original', width: 480, height: 300 },
+            B: { src: 'blob:revised', alt: 'Revised', width: 0, height: 0 }
+          }
+        }}
+        fileNames={fileNames}
+        onClose={vi.fn()}
+      />
+    );
+    expect(renderImageDifference).not.toHaveBeenCalled();
+    expect(document.querySelector('.image-preview-loading')?.textContent).toBe('Preparing difference overlay…');
+    expect(probes).toHaveLength(1);
+    probes[0]!.naturalWidth = 640;
+    probes[0]!.naturalHeight = 400;
+    await act(async () => {
+      probes[0]!.onload?.();
+    });
+    expect(renderImageDifference).toHaveBeenCalledWith(
+      'blob:original',
+      'blob:revised',
+      expect.objectContaining({ width: 640, height: 400 }),
+      expect.any(HTMLCanvasElement),
+      expect.any(AbortSignal)
+    );
+
+    // If probing the counterpart fails, fall back to single preview of the surviving image.
+    probes.length = 0;
+    view.rerender(
+      <ImagePreviewModal
+        key="probe-error"
+        preview={{
+          ...preview,
+          images: {
+            A: { src: 'blob:original', alt: 'Original', width: 480, height: 300 },
+            B: { src: 'blob:broken', alt: 'Broken', width: 0, height: 0 }
+          }
+        }}
+        fileNames={fileNames}
+        onClose={vi.fn()}
+      />
+    );
+    act(() => {
+      probes[0]!.onerror?.();
+    });
+    expect(document.querySelector('.image-preview-difference-canvas')).toBeNull();
+    expect(document.querySelector('.image-preview-notice')?.textContent).toContain('revised image cannot be previewed');
   });
 
   it('keeps a linked peer in place when the other image is already at its zoom or pan limit', () => {
@@ -719,6 +913,7 @@ describe('ImagePreviewModal', () => {
 
   it('keeps loading images passive and preserves usable controls if the counterpart fails', () => {
     renders.render(<ImagePreviewModal preview={preview} fileNames={fileNames} onClose={vi.fn()} />);
+    clickControl('Difference overlay');
     expect(getByRole<HTMLButtonElement>(document.body, 'button', { name: 'Zoom in' }).disabled).toBe(true);
     for (const name of ['Rotate left 90°', 'Rotate right 90°', 'Flip horizontally', 'Flip vertically', 'Reset view']) {
       expect(getByRole<HTMLButtonElement>(document.body, 'button', { name }).disabled).toBe(true);
@@ -763,7 +958,7 @@ describe('ImagePreviewModal', () => {
       }
     );
     const view = renderReadyPreview();
-    expect(observe).toHaveBeenCalledTimes(2);
+    expect(observe).toHaveBeenCalledTimes(3);
     expect(
       document.querySelector('.image-preview-close')?.closest('.image-preview-pane')?.getAttribute('data-side')
     ).toBe('B');
